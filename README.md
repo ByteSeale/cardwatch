@@ -43,8 +43,13 @@ A Discord bot that tracks trading card prices across four games - Magic: The Gat
 - `requirements.txt` - Python dependencies
 - `.gitignore` - excludes venv, .env, __pycache__, and the SQLite database
 
-## Possible Improvements
+## Future Improvements
 
 - Support for additional trading card games
 - Server-wide watchlist alerts in a designated channel instead of DMs only
 - Price trend charts/graphs for /history
+- Website to Track, untrack, and Show history with Discord log in.
+- Better Embeds
+- Buttons ont he /watchlist to untrack easily within discord.
+- Pragination Buttons
+- Select menu for untrack.
