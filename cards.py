@@ -4,8 +4,8 @@ SCRYFALL_SEARCH_URL = "https://api.scryfall.com/cards/named"
 POKEMON_API_URL = "https://api.pokemontcg.io/v2/cards"
 
 HEADERS = {
-    "User-Agent": "CardWatch/0.1 (Discord bot; github.com/brittanymseale-cpu/cardwatch)",
-    "Accept": "application/json",
+        "User-Agent": "CardWatch/0.2 (Discord bot; github.com/ByteSeale/cardwatch)",
+        "Accept": "application/json",
 }
 
 

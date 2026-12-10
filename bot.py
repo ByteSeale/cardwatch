@@ -1,12 +1,20 @@
 import os
+import asyncio
+
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-import asyncio
 from dotenv import load_dotenv
 
-from cards import search_card, get_mtg_printings, get_pokemon_printings, get_card_by_id, get_yugioh_printings, get_onepiece_printings
 import db
+from cards import(
+    search_card,
+    get_card_by_id,
+    get_mtg_printings,
+    get_pokemon_printings,
+    get_yugioh_printings,
+    get_onepiece_printings
+)
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -14,49 +22,66 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
 
+GAME_CHOICES = [
+    app_commands.Choice(name="Magic: The Gathering", value="mtg"),
+    app_commands.Choice(name="Pokémon", value="pokemon"),
+    app_commands.Choice(name="Yu-Gi-Oh!", value="yugioh"),
+    app_commands.Choice(name="One Piece", value="onepiece"),
+]
+
+async def run_blocking(func, *args, **kwargs):
+    """Run a slow, blocking function in a background thread so the bot stays responsive."""
+    return await asyncio.to_thread(func, *args, **kwargs)
+
 
 @bot.event
 async def on_ready():
-    db.init_db()
+    await run_blocking(db.init_db)
     await bot.tree.sync()
+    if not check_prices.is_running():
+        check_prices.start()
     print(f"Logged in as {bot.user} (ID: {bot.user.id})")
-    print("Slash commands synced.")
-    check_prices.start()
+
+
 
 @tasks.loop(minutes=30)
 async def check_prices():
-    tracked = db.get_all_tracked_cards()
+    tracked = await run_blocking(db.get_all_tracked_cards)
+
     for item in tracked:
         game = item["game"]
         card_id = item["card_id"]
 
-        card = get_card_by_id(game, card_id)
-        if not card or card["price_usd"] is None:
-            continue
+        try:
+            card = await run_blocking(get_card_by_id, game, card_id)
+            if not card or card["price_usd"] is None:
+                continue
 
-        new_price = card["price_usd"]
-        db.record_price(card_id, game, new_price)
+            new_price = card["price_usd"]
+            await run_blocking(db.record_price, card_id, game, new_price)
 
-        trackers = db.get_trackers_for_card(game, card_id)
-        for tracker in trackers:
-            old_price = tracker["last_price"]
-            threshold = tracker["alert_threshold"] or 1.0
+            trackers = await run_blocking(db.get_trackers_for_card, game, card_id)
+            for tracker in trackers:
+                old_price = tracker["last_price"]
+                threshold = tracker["alert_threshold"]
 
-            if old_price is not None and abs(new_price - old_price) >= threshold:
-                try:
-                    user = await bot.fetch_user(int(tracker["user_id"]))
-                    direction = "up" if new_price > old_price else "down"
-                    await user.send(
-                        f"**{tracker['card_name']}** moved {direction}: "
-                        f"${old_price:.2f} -> ${new_price:.2f} (threshold: ${threshold:.2f})"
-                    )
-                except discord.Forbidden:
-                    pass
+                if old_price is not None and abs(new_price - old_price) >= threshold:
+                    try:
+                        user = await bot.fetch_user(int(tracker["user_id"]))
+                        direction = "up" if new_price > old_price else "down"
+                        await user.send(
+                            f"**{tracker['card_name']}** moved {direction}: "
+                            f"${old_price:.2f} -> ${new_price:.2f} "
+                            f"(threshold: ${threshold:.2f})"
+                        )
+                    except discord.Forbidden:
+                        pass
 
-            db.update_last_price(tracker["id"], new_price)
+                await run_blocking(db.update_last_price, tracker["id"], new_price)
+        except Exception as err:
+            print(f"Price check failed for {game} {card_id}: {err}")
 
         await asyncio.sleep(1)
-
 
 
 async def card_name_autocomplete(interaction: discord.Interaction, current: str):
@@ -64,63 +89,76 @@ async def card_name_autocomplete(interaction: discord.Interaction, current: str)
     if not game or len(current) < 2:
         return []
 
-    if game == "mtg":
-        printings = get_mtg_printings(current)
-        return [
-            app_commands.Choice(name=f"{c['name']} ({c['set_name']})"[:100], value=c["id"])
-            for c in printings
-        ]
-    elif game == "pokemon":
-        printings = get_pokemon_printings(current)
-        return [
-            app_commands.Choice(name=f"{c['name']} ({c['set']['name']})"[:100], value=c["id"])
-            for c in printings
-        ]
-    elif game == "yugioh":
-        printings = get_yugioh_printings(current)
-        return [
-            app_commands.Choice(name=f"{c['name']} ({c['set_name']})"[:100], value=c["unique_id"])
-            for c in printings
-        ]
-    elif game == "onepiece":
-        printings = get_onepiece_printings(current)
-        return [
-            app_commands.Choice(name=f"{c['card_name']} ({c['set_name']})"[:100], value=c["card_set_id"])
-            for c in printings
-        ]
-    return []
+    try:
+        if game == "mtg":
+            printings = await run_blocking(get_mtg_printings, current)
+            options = [(f"{c['name']} ({c['set_name']})", c["id"]) for c in printings]
+        elif game == "pokemon":
+            printings = await run_blocking(get_pokemon_printings, current)
+            options = [(f"{c['name']} ({c['set']['name']})", c["id"]) for c in printings]
+        elif game == "yugioh":
+            printings = await run_blocking(get_yugioh_printings, current)
+            options = [(f"{c['name']} ({c['set_name']})", c["unique_id"]) for c in printings]
+        elif game == "onepiece":
+            printings = await run_blocking(get_onepiece_printings, current)
+            options = [(f"{c['card_name']} ({c['set_name']})", c["card_set_id"]) for c in printings]
+        else:
+            return []
+    except Exception:
+        return []
+
+    return [app_commands.Choice(name=label[:100], value=value) for label, value in options[:25]]
+
+
+async def watchlist_autocomplete(interaction: discord.Interaction, current: str):
+    game = interaction.namespace.game
+    cards = await run_blocking(db.get_watchlist, interaction.user.id)
+
+    choices = []
+    for c in cards:
+        if game and c["game"] != game:
+            continue
+        if current.lower() in c["card_name"].lower():
+            choices.append(app_commands.Choice(name=c["card_name"][:100], value=c["card_id"]))
+
+    return choices[:25]
+
+
+async def find_card(game, name):
+    """Look a card up by its exact ID first (picked from autocomplete), then by name."""
+    try:
+        card = await run_blocking(get_card_by_id, game, name)
+        if not card:
+            card = await run_blocking(search_card, game, name)
+        return card
+    except Exception as err:
+        print(f"Card lookup failed for {game} {name}: {err}")
+        return None
 
 
 @bot.tree.command(name="price", description="Look up the current price of a card")
-@app_commands.autocomplete(name=card_name_autocomplete)
 @app_commands.describe(game="Which trading card game", name="The card's name")
-@app_commands.choices(game=[
-    app_commands.Choice(name="Magic: The Gathering", value="mtg"),
-    app_commands.Choice(name="Pokemon", value="pokemon"),
-    app_commands.Choice(name="Yu-Gi-Oh!", value="yugioh"),
-    app_commands.Choice(name="One Piece", value="onepiece"),
-])
-
+@app_commands.choices(game=GAME_CHOICES)
+@app_commands.autocomplete(name=card_name_autocomplete)
 async def price(interaction: discord.Interaction, game: app_commands.Choice[str], name: str):
     await interaction.response.defer()
 
-    card = get_card_by_id(game.value, name)
-    if not card:
-        card = search_card(game.value, name)
-
+    card = await find_card(game.value, name)
     if not card:
         await interaction.followup.send(f"Couldn't find a card named **{name}**.")
         return
 
-
-    price_str = f"${card['price_usd']:.2f}" if card["price_usd"] else "No price data"
+    if card["price_usd"] is not None:
+        price_text = f"${card['price_usd']:.2f}"
+    else:
+        price_text = "No price data"
 
     embed = discord.Embed(
         title=card["name"],
-        description=f"{card['set_name']}",
+        description=card["set_name"],
         color=discord.Color.purple(),
     )
-    embed.add_field(name="Price", value=price_str, inline=True)
+    embed.add_field(name="Price", value=price_text, inline=True)
     embed.add_field(name="Game", value=game.name, inline=True)
     if card["image_url"]:
         embed.set_thumbnail(url=card["image_url"])
@@ -128,133 +166,161 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
     await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="track", description="Add a card to your watchlist")
+@app_commands.describe(
+    game="Which trading card game",
+    name="The card's name",
+    threshold="Alert me when the price moves by at least this many dollars (default $1.00)",
+)
+@app_commands.choices(game=GAME_CHOICES)
 @app_commands.autocomplete(name=card_name_autocomplete)
-@app_commands.describe(game="Which trading card game", name="The card's name", threshold="Alert when price changes by this much (default $1.00)")
-@app_commands.choices(game=[
-    app_commands.Choice(name="Magic: The Gathering", value="mtg"),
-    app_commands.Choice(name="Pokemon", value="pokemon"),
-    app_commands.Choice(name="Yu-Gi-Oh!", value="yugioh"),
-    app_commands.Choice(name="One Piece", value="onepiece"),
-])
-
-async def track(interaction: discord.Interaction, game: app_commands.Choice[str], name: str, threshold: float = 1.0):
+async def track(
+    interaction: discord.Interaction,
+    game: app_commands.Choice[str],
+    name: str,
+    threshold: app_commands.Range[float, 0.01] = 1.0,
+):
     await interaction.response.defer()
 
-    card = get_card_by_id(game.value, name)
-    if not card:
-        card = search_card(game.value, name)
+    card = await find_card(game.value, name)
     if not card:
         await interaction.followup.send(f"Couldn't find a card named **{name}**.")
         return
 
-    added = db.track_card(
-        interaction.guild_id, interaction.user.id, card["game"], card["name"], card["card_id"],
-        alert_threshold=threshold, last_price=card["price_usd"],
+    added = await run_blocking(
+        db.track_card,
+        interaction.user.id,
+        card["game"],
+        card["name"],
+        card["card_id"],
+        threshold,
+        card["price_usd"],
     )
-    if card["price_usd"]:
-        db.record_price(card["card_id"], card["game"], card["price_usd"])
+    if card["price_usd"] is not None:
+        await run_blocking(db.record_price, card["card_id"], card["game"], card["price_usd"])
 
     if added:
-        await interaction.followup.send(f"Now tracking **{card['name']}** ({card['set_name']}). I'll DM you if the price moves by ${threshold:.2f} or more.")
+        await interaction.followup.send(
+            f"Now tracking **{card['name']}** ({card['set_name']}). "
+            f"I'll DM you if the price moves by ${threshold:.2f} or more."
+        )
     else:
         await interaction.followup.send(f"You're already tracking **{card['name']}**.")
 
 
+class UntrackSelect(discord.ui.Select):
+    def __init__(self, cards):
+        options = [
+            discord.SelectOption(
+                label=c["card_name"][:100],
+                description=GAME_NAMES.get(c["game"], c["game"]),
+                value=f"{c['game']}|{c['card_id']}",
+            )
+            for c in cards[:25]
+        ]
+        super().__init__(
+            placeholder="Choose cards to stop tracking...",
+            min_values=1,
+            max_values=len(options),
+            options=options,
+        )
 
-async def watchlist_autocomplete(interaction: discord.Interaction, current: str):
-    game = interaction.namespace.game
-    cards = db.get_watchlist(interaction.guild_id, interaction.user.id)
+    async def callback(self, interaction: discord.Interaction):
+        removed = 0
+        for value in self.values:
+            game, card_id = value.split("|", 1)
+            if await run_blocking(db.untrack_card, interaction.user.id, game, card_id):
+                removed += 1
 
-    results = []
-    for c in cards:
-        game_value = game.value if hasattr(game, "value") else game
-        if game_value and c["game"] != game_value:
-            continue
-        if current.lower() in c["card_name"].lower():
-            results.append(app_commands.Choice(name=c["card_name"][:100], value=c["card_id"]))
-
-    return results[:25]
-
+        word = "card" if removed == 1 else "cards"
+        await interaction.response.edit_message(
+            content=f"Removed {removed} {word} from your watchlist.",
+            view=None,
+        )
 
 
-@bot.tree.command(name="untrack", description="Remove a card from your watchlist")
-@app_commands.autocomplete(name=watchlist_autocomplete)
-@app_commands.describe(game="mtg or pokemon", name="The card's name")
-@app_commands.choices(game=[
-    app_commands.Choice(name="Magic: The Gathering", value="mtg"),
-    app_commands.Choice(name="Pokemon", value="pokemon"),
-])
-async def untrack(interaction: discord.Interaction, game: app_commands.Choice[str], name: str):
+@bot.tree.command(name="untrack", description="Pick cards to remove from your watchlist")
+async def untrack(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
 
-    await interaction.response.defer()
-
-    card = get_card_by_id(game.value, name)
-    if not card:
-        card = search_card(game.value, name)
-    if not card:
-        await interaction.followup.send(f"Couldn't find a card named **{name}**.")
+    cards = await run_blocking(db.get_watchlist, interaction.user.id)
+    if not cards:
+        await interaction.followup.send("Your watchlist is empty.", ephemeral=True)
         return
 
-    removed = db.untrack_card(interaction.guild_id, interaction.user.id, card["game"], card["card_id"])
-    if removed:
-        await interaction.followup.send(f"Stopped tracking **{card['name']}**.")
-    else:
-        await interaction.followup.send(f"You weren't tracking **{card['name']}**.")
+    view = discord.ui.View(timeout=120)
+    view.add_item(UntrackSelect(cards))
+
+    message = "Which cards do you want to stop tracking?"
+    if len(cards) > 25:
+        message += f" (Showing the 25 most recent of {len(cards)}.)"
+
+    await interaction.followup.send(message, view=view, ephemeral=True)
 
 
+GAME_NAMES = {choice.value: choice.name for choice in GAME_CHOICES}
 
 
-@bot.tree.command(name="watchlist", description="Show your tracked cards")
+@bot.tree.command(name="watchlist", description="Show the cards you're tracking")
 async def watchlist(interaction: discord.Interaction):
     await interaction.response.defer()
 
-    cards = db.get_watchlist(interaction.guild_id, interaction.user.id)
+    cards = await run_blocking(db.get_watchlist, interaction.user.id)
     if not cards:
         await interaction.followup.send("Your watchlist is empty. Use /track to add a card.")
         return
 
     embed = discord.Embed(title="Your Watchlist", color=discord.Color.purple())
     for c in cards[:25]:
-        embed.add_field(name=c["card_name"], value=c["game"].upper(), inline=True)
+        if c["last_price"] is not None:
+            price_text = f"${c['last_price']:.2f}"
+        else:
+            price_text = "No price yet"
+
+        embed.add_field(
+            name=c["card_name"][:256],
+            value=f"{GAME_NAMES.get(c['game'], c['game'])} · {price_text} · alert at ±${c['alert_threshold']:.2f}",
+            inline=False,
+        )
+
+    if len(cards) > 25:
+        embed.set_footer(text=f"Showing 25 of {len(cards)} cards")
 
     await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="history", description="Show price history for a tracked card")
-@app_commands.autocomplete(name=watchlist_autocomplete)
+
+@bot.tree.command(name="history", description="Show recent prices for a card you're tracking")
 @app_commands.describe(game="Which trading card game", name="The card's name")
-@app_commands.choices(game=[
-    app_commands.Choice(name="Magic: The Gathering", value="mtg"),
-    app_commands.Choice(name="Pokemon", value="pokemon"),
-    app_commands.Choice(name="Yu-Gi-Oh!", value="yugioh"),
-    app_commands.Choice(name="One Piece", value="onepiece"),
-])
+@app_commands.choices(game=GAME_CHOICES)
+@app_commands.autocomplete(name=watchlist_autocomplete)
 async def history(interaction: discord.Interaction, game: app_commands.Choice[str], name: str):
     await interaction.response.defer()
 
-    rows = db.get_price_history(name, game.value, limit=10)
+    rows = await run_blocking(db.get_price_history, name, game.value, 10)
     if not rows:
-        await interaction.followup.send("No price history found for that card yet. Track it first with /track.")
+        await interaction.followup.send(
+            "No price history for that card yet. Track it first with /track."
+        )
         return
 
-    card_name = None
-    watchlist_entry = db.get_watchlist(interaction.guild_id, interaction.user.id)
-    for c in watchlist_entry:
+    card_name = name
+    for c in await run_blocking(db.get_watchlist, interaction.user.id):
         if c["card_id"] == name and c["game"] == game.value:
             card_name = c["card_name"]
             break
 
-    embed = discord.Embed(
-        title=f"Price History: {card_name or name}",
-        color=discord.Color.purple(),
-    )
+    embed = discord.Embed(title=f"Price History: {card_name}", color=discord.Color.purple())
     for row in rows:
-        price_str = f"${row['price_usd']:.2f}" if row["price_usd"] else "N/A"
-        embed.add_field(name=row["recorded_at"], value=price_str, inline=False)
+        if row["price_usd"] is not None:
+            price_text = f"${row['price_usd']:.2f}"
+        else:
+            price_text = "N/A"
+        embed.add_field(
+            name=discord.utils.format_dt(row["recorded_at"], "f"),
+            value=price_text,
+            inline=False,
+        )
 
     await interaction.followup.send(embed=embed)
-
-
-
 
 
 if __name__ == "__main__":
