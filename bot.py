@@ -59,6 +59,9 @@ async def check_prices():
 
             new_price = card["price_usd"]
             await run_blocking(db.record_price, card_id, game, new_price)
+            await run_blocking(
+                db.update_card_details, game, card_id, card["image_url"], card["set_name"]
+            )
 
             trackers = await run_blocking(db.get_trackers_for_card, game, card_id)
             for tracker in trackers:
@@ -95,7 +98,7 @@ async def card_name_autocomplete(interaction: discord.Interaction, current: str)
             options = [(f"{c['name']} ({c['set_name']})", c["id"]) for c in printings]
         elif game == "pokemon":
             printings = await run_blocking(get_pokemon_printings, current)
-            options = [(f"{c['name']} ({c['set']['name']})", c["id"]) for c in printings]
+            options = [(f"{c['name']} ({c['set_name']})", c["card_id"]) for c in printings]
         elif game == "yugioh":
             printings = await run_blocking(get_yugioh_printings, current)
             options = [(f"{c['name']} ({c['set_name']})", c["unique_id"]) for c in printings]
@@ -194,6 +197,8 @@ async def track(
         card["card_id"],
         threshold,
         card["price_usd"],
+        image_url=card["image_url"],
+        set_name=card["set_name"],
     )
     if card["price_usd"] is not None:
         await run_blocking(db.record_price, card["card_id"], card["game"], card["price_usd"])

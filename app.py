@@ -1,11 +1,14 @@
+from functools import wraps
 import os
 import secrets
 from urllib.parse import urlencode
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, abort, redirect, request, session, url_for
-from markupsafe import escape
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFProtect
+import db
+from cards import get_card_by_id, search_printings
 
 load_dotenv()
 
@@ -13,17 +16,221 @@ DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID")
 DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET")
 DISCORD_REDIRECT_URI = os.getenv("DISCORD_REDIRECT_URI")
 DISCORD_API = "https://discord.com/api"
+GAME_NAMES = {
+    "mtg": "Magic: The Gathering",
+    "pokemon": "Pokémon TCG",
+    "yugioh": "Yu-Gi-Oh!",
+    "onepiece": "One Piece TCG",
+}
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
+csrf = CSRFProtect(app)
+
+
+def login_required(view):
+    """Send visitors to the login page if they aren't logged in."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if "user" not in session:
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
+@app.context_processor
+def inject_user():
+    return {"user": session.get("user")}
 
 
 @app.route("/")
 def home():
-    user = session.get("user")
-    if user:
-        return f"Logged in as {escape(user['username'])}. <a href='/logout'>Log out</a>"
-    return "<a href='/login'>Log in with Discord</a>"
+    popular = db.get_most_watched()
+    hero_cards = sorted(
+        (c for c in popular if c["image_url"]),
+        key=lambda c: (c["watchers"], c["last_price"] or 0),
+        reverse=True,
+    )[:3]
+    return render_template(
+        "home.html",
+        popular_groups=group_by_game(popular),
+        hero_cards=hero_cards,
+        game_names=GAME_NAMES,
+    )
+
+
+def group_by_game(cards):
+    """Split cards into (game, cards) groups, in a fixed game order, skipping empty games."""
+    groups = []
+    for game in GAME_NAMES:
+        game_cards = [c for c in cards if c["game"] == game]
+        if game_cards:
+            groups.append((game, game_cards))
+    return groups
+
+
+@app.route("/watchlist")
+@login_required
+def watchlist():
+    cards = db.get_watchlist(session["user"]["id"])
+    return render_template(
+        "watchlist.html",
+        groups=group_by_game(cards),
+        total=len(cards),
+        game_names=GAME_NAMES,
+    )
+
+
+def price_changes(rows):
+    """Keep only the snapshots where the price changed, newest first."""
+    changes = []
+    previous = None
+
+    for row in rows:
+        if row["price_usd"] is None:
+            continue
+        price = round(row["price_usd"], 2)
+        if price == previous:
+            continue
+
+        if previous is None:
+            direction = "start"
+        elif price > previous:
+            direction = "up"
+        else:
+            direction = "down"
+
+        changes.append({
+            "price": price,
+            "recorded_at": row["recorded_at"],
+            "direction": direction,
+            "difference": None if previous is None else price - previous,
+        })
+        previous = price
+
+    changes.reverse()
+    return changes
+
+
+@app.route("/card/<game>/<path:card_id>")
+@login_required
+def card_detail(game, card_id):
+    card = db.get_tracked_card(session["user"]["id"], game, card_id)
+    if not card:
+        abort(404)
+
+    rows = db.get_price_history_since(card_id, game)
+    return render_template(
+        "card.html",
+        card=card,
+        changes=price_changes(rows),
+        game_names=GAME_NAMES,
+    )
+
+@app.route("/search")
+@login_required
+def search():
+    game = request.args.get("game", "mtg")
+    if game not in GAME_NAMES:
+        game = "mtg"
+    query = request.args.get("q", "").strip()
+
+    results = []
+    error = None
+    if len(query) >= 2:
+        try:
+            results = search_printings(game, query)
+        except Exception:
+            error = "Card search isn't available right now. Please try again in a moment."
+
+    tracked_ids = {
+        c["card_id"] for c in db.get_watchlist(session["user"]["id"]) if c["game"] == game
+    }
+
+    return render_template(
+        "search.html",
+        game=game,
+        query=query,
+        results=results,
+        error=error,
+        tracked_ids=tracked_ids,
+        game_names=GAME_NAMES,
+    )
+
+
+@app.route("/track", methods=["POST"])
+@login_required
+def track():
+    game = request.form.get("game", "")
+    card_id = request.form.get("card_id", "")
+    query = request.form.get("q", "")
+    if game not in GAME_NAMES or not card_id:
+        abort(400)
+
+    try:
+        threshold = max(float(request.form.get("threshold", 1.0)), 0.01)
+    except ValueError:
+        threshold = 1.0
+
+    try:
+        card = get_card_by_id(game, card_id)
+    except Exception:
+        card = None
+    if not card:
+        flash("Sorry, we couldn't load that card. Please try again.", "error")
+        return redirect(url_for("search", game=game, q=query))
+
+    added = db.track_card(
+        session["user"]["id"],
+        card["game"],
+        card["name"],
+        card["card_id"],
+        threshold,
+        card["price_usd"],
+        image_url=card["image_url"],
+        set_name=card["set_name"],
+    )
+    if card["price_usd"] is not None:
+        db.record_price(card["card_id"], card["game"], card["price_usd"])
+
+    if added:
+        flash(f"✓ Now tracking {card['name']}", "success")
+    else:
+        flash(f"You're already tracking {card['name']}", "info")
+    return redirect(url_for("search", game=game, q=query, _anchor=f"result-{card_id}"))
+@app.route("/threshold", methods=["POST"])
+@login_required
+def change_threshold():
+    game = request.form.get("game", "")
+    card_id = request.form.get("card_id", "")
+    if game not in GAME_NAMES or not card_id:
+        abort(400)
+
+    try:
+        threshold = max(float(request.form.get("threshold", "")), 0.01)
+    except ValueError:
+        flash("Please enter a dollar amount, like 1.50", "error")
+        return redirect(url_for("card_detail", game=game, card_id=card_id))
+
+    if db.update_threshold(session["user"]["id"], game, card_id, threshold):
+        flash(f"✓ Alert updated to ±${threshold:.2f}", "success")
+    else:
+        flash("That card isn't on your watchlist.", "error")
+    return redirect(url_for("card_detail", game=game, card_id=card_id))
+
+
+@app.route("/untrack", methods=["POST"])
+@login_required
+def untrack():
+    game = request.form.get("game", "")
+    card_id = request.form.get("card_id", "")
+    if game not in GAME_NAMES or not card_id:
+        abort(400)
+
+    card = db.get_tracked_card(session["user"]["id"], game, card_id)
+    if card and db.untrack_card(session["user"]["id"], game, card_id):
+        flash(f"Stopped tracking {card['card_name']}", "info")
+    else:
+        flash("That card isn't on your watchlist.", "error")
+    return redirect(url_for("watchlist"))
 
 
 @app.route("/login")

@@ -42,21 +42,38 @@ def init_db():
             CREATE INDEX IF NOT EXISTS price_history_card_idx
             ON price_history (game, card_id, recorded_at DESC)
         """)
+        conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
+        conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS set_name TEXT")
 
 
-def track_card(user_id, game, card_name, card_id, alert_threshold=1.0, last_price=None):
+def track_card(user_id, game, card_name, card_id, alert_threshold=1.0, last_price=None,
+            image_url=None, set_name=None):
     """Add a card to a user's watchlist. Returns False if they already track it."""
     with get_connection() as conn:
         row = conn.execute(
             """
-            INSERT INTO tracked_cards (user_id, game, card_name, card_id, alert_threshold, last_price)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO tracked_cards
+                (user_id, game, card_name, card_id, alert_threshold, last_price, image_url, set_name)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (user_id, game, card_id) DO NOTHING
             RETURNING id
             """,
-            (str(user_id), game, card_name, card_id, alert_threshold, last_price),
+            (str(user_id), game, card_name, card_id, alert_threshold, last_price, image_url, set_name),
         ).fetchone()
         return row is not None
+
+
+def update_card_details(game, card_id, image_url, set_name):
+    """Fill in the image and set name on every watchlist row for one card."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            UPDATE tracked_cards
+            SET image_url = %s, set_name = %s
+            WHERE game = %s AND card_id = %s
+            """,
+            (image_url, set_name, game, card_id),
+        )
 
 
 def untrack_card(user_id, game, card_id):
@@ -65,6 +82,20 @@ def untrack_card(user_id, game, card_id):
         cur = conn.execute(
             "DELETE FROM tracked_cards WHERE user_id = %s AND game = %s AND card_id = %s",
             (str(user_id), game, card_id),
+        )
+        return cur.rowcount > 0
+
+
+    def update_threshold(user_id, game, card_id, alert_threshold):
+        """Change the alert threshold on one card in one user's watchlist."""
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            UPDATE tracked_cards
+            SET alert_threshold = %s
+            WHERE user_id = %s AND game = %s AND card_id = %s
+            """,
+            (alert_threshold, str(user_id), game, card_id),
         )
         return cur.rowcount > 0
 
@@ -124,7 +155,59 @@ def get_price_history(card_id, game, limit=10):
             (card_id, game, limit),
         ).fetchall()
 
+def get_tracked_card(user_id, game, card_id):
+    """One card from one user's watchlist, or None if they don't track it."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM tracked_cards
+            WHERE user_id = %s AND game = %s AND card_id = %s
+            """,
+            (str(user_id), game, card_id),
+        ).fetchone()
 
+
+def get_price_history_since(card_id, game, days=90):
+    """Every price snapshot for one card from the last few days, oldest first."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT price_usd, recorded_at FROM price_history
+            WHERE card_id = %s AND game = %s
+              AND recorded_at >= now() - make_interval(days => %s)
+            ORDER BY recorded_at ASC
+            """,
+            (card_id, game, days),
+        ).fetchall()
+
+def get_most_watched(per_game=3):
+    """The cards tracked by the most people, top few per game."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM (
+                SELECT
+                    game,
+                    card_id,
+                    MAX(card_name) AS card_name,
+                    MAX(set_name) AS set_name,
+                    MAX(image_url) AS image_url,
+                    MAX(last_price) AS last_price,
+                    COUNT(*) AS watchers,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY game
+                        ORDER BY COUNT(*) DESC, MAX(last_price) DESC NULLS LAST
+                    ) AS rank
+                FROM tracked_cards
+                GROUP BY game, card_id
+            ) AS ranked
+            WHERE rank <= %s
+            ORDER BY game, rank
+            """,
+            (per_game,),
+        ).fetchall()
+        
+    
 if __name__ == "__main__":
     init_db()
     print("Database initialized.")

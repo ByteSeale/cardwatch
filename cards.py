@@ -1,7 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import requests
 
 SCRYFALL_SEARCH_URL = "https://api.scryfall.com/cards/named"
-POKEMON_API_URL = "https://api.pokemontcg.io/v2/cards"
+TCGDEX_URL = "https://api.tcgdex.net/v2/en/cards"
 
 HEADERS = {
         "User-Agent": "CardWatch/0.2 (Discord bot; github.com/ByteSeale/cardwatch)",
@@ -30,31 +32,9 @@ def search_mtg_card(name):
 
 
 def search_pokemon_card(name):
-    """Search the Pokemon TCG API for a card by name, return the first match."""
-    response = requests.get(POKEMON_API_URL, params={"q": f'name:"{name}"'}, headers=HEADERS)
-    if response.status_code != 200:
-        return None
-
-    results = response.json().get("data", [])
-    if not results:
-        return None
-
-    card = results[0]
-    tcgplayer = card.get("tcgplayer", {}).get("prices", {})
-    price = None
-    for variant in tcgplayer.values():
-        if variant.get("market"):
-            price = variant["market"]
-            break
-
-    return {
-        "card_id": card["id"],
-        "name": card["name"],
-        "game": "pokemon",
-        "price_usd": price,
-        "image_url": card.get("images", {}).get("small"),
-        "set_name": card.get("set", {}).get("name"),
-    }
+    """Search TCGdex for a Pokemon card by name, return the first match."""
+    printings = get_pokemon_printings(name, limit=1)
+    return printings[0] if printings else None
 
 
 def search_card(game, name):
@@ -84,18 +64,49 @@ def get_mtg_printings(partial_name):
     return response.json().get("data", [])[:25]
 
 
-def get_pokemon_printings(partial_name):
-    """Return up to 25 Pokemon printings matching a partial name, for autocomplete."""
+def _tcgdex_price(card):
+    """TCGplayer prices are split by version (holofoil, normal...). Use the first market price."""
+    tcgplayer = (card.get("pricing") or {}).get("tcgplayer") or {}
+    for version in tcgplayer.values():
+        if isinstance(version, dict) and version.get("marketPrice"):
+            return version["marketPrice"]
+    return None
+
+
+def get_pokemon_card(card_id):
+    """Fetch one Pokemon card from TCGdex, in CardWatch's standard format."""
+    response = requests.get(f"{TCGDEX_URL}/{card_id}", headers=HEADERS, timeout=15)
+    if response.status_code != 200:
+        return None
+
+    card = response.json()
+    image = card.get("image")
+    return {
+        "card_id": card["id"],
+        "name": card["name"],
+        "game": "pokemon",
+        "price_usd": _tcgdex_price(card),
+        "image_url": f"{image}/high.webp" if image else None,
+        "set_name": card.get("set", {}).get("name"),
+    }
+
+
+def get_pokemon_printings(partial_name, limit=24):
+    """Search TCGdex by name, then open every match at the same time to get its set and price."""
     if not partial_name:
         return []
     response = requests.get(
-        POKEMON_API_URL,
-        params={"q": f'name:{partial_name}*', "pageSize": 25},
+        TCGDEX_URL,
+        params={"name": partial_name, "pagination:itemsPerPage": limit},
         headers=HEADERS,
+        timeout=15,
     )
-    if response.status_code != 200:
-        return []
-    return response.json().get("data", [])
+    response.raise_for_status()
+    ids = [c["id"] for c in response.json()]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        cards = pool.map(get_pokemon_card, ids)
+    return [c for c in cards if c]
 
 
 def get_card_by_id(game, card_id):
@@ -115,26 +126,7 @@ def get_card_by_id(game, card_id):
             "set_name": data.get("set_name"),
         }
     elif game == "pokemon":
-        response = requests.get(f"{POKEMON_API_URL}/{card_id}", headers=HEADERS)
-        if response.status_code != 200:
-            return None
-        card = response.json().get("data")
-        if not card:
-            return None
-        tcgplayer = card.get("tcgplayer", {}).get("prices", {})
-        price = None
-        for variant in tcgplayer.values():
-            if variant.get("market"):
-                price = variant["market"]
-                break
-        return {
-            "card_id": card["id"],
-            "name": card["name"],
-            "game": "pokemon",
-            "price_usd": price,
-            "image_url": card.get("images", {}).get("small"),
-            "set_name": card.get("set", {}).get("name"),
-        }
+        return get_pokemon_card(card_id)
     elif game == "yugioh":
         return get_yugioh_card_by_set_code(card_id)
     elif game == "onepiece":
@@ -228,6 +220,8 @@ def get_yugioh_printings(partial_name):
                 "unique_id": f"{card['id']}|{cs['set_code']}",
                 "name": card["name"],
                 "set_name": cs["set_name"],
+                "image_url": card["card_images"][0]["image_url"] if card.get("card_images") else None,
+                "price_usd": cs.get("set_price"),
             })
     return results[:25]
 
@@ -275,3 +269,56 @@ def get_yugioh_card_by_set_code(unique_id):
     }
 
 
+def _to_float(value):
+    """Turn a price from an API (text, number or missing) into a float or None."""
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def search_printings(game, query):
+    """Search one game for printings matching a name, all in the same format."""
+    if game == "mtg":
+        results = []
+        for c in get_mtg_printings(query):
+            image = c.get("image_uris", {}).get("normal")
+            if not image and c.get("card_faces"):
+                image = c["card_faces"][0].get("image_uris", {}).get("normal")
+            results.append({
+                "card_id": c["id"],
+                "name": c["name"],
+                "set_name": c.get("set_name"),
+                "image_url": image,
+                "price_usd": _to_float(c.get("prices", {}).get("usd")),
+            })
+        return results
+
+    if game == "pokemon":
+        return get_pokemon_printings(query)
+
+    if game == "yugioh":
+        return [
+            {
+                "card_id": c["unique_id"],
+                "name": c["name"],
+                "set_name": c["set_name"],
+                "image_url": c.get("image_url"),
+                "price_usd": _to_float(c.get("price_usd")),
+            }
+            for c in get_yugioh_printings(query)
+        ]
+
+    if game == "onepiece":
+        return [
+            {
+                "card_id": c["card_set_id"],
+                "name": c["card_name"],
+                "set_name": c.get("set_name"),
+                "image_url": c.get("card_image"),
+                "price_usd": _to_float(c.get("market_price")),
+            }
+            for c in get_onepiece_printings(query)
+        ]
+
+    return []

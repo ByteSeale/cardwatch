@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="hero {% if hero_cards %}hero-with-fan{% endif %}">
+    <div class="hero-text">
+      {% if user %}
+        <h1>Welcome back, {{ user.username }}!</h1>
+        <p class="hero-pitch">Your cards are being watched. Here's what's popular on CardWatch right now.</p>
+        <div class="hero-actions">
+          <a class="button" href="{{ url_for('watchlist') }}">Go to my watchlist</a>
+          <a class="button button-secondary" href="{{ url_for('search') }}">Find a card</a>
+        </div>
+      {% else %}
+        <h1>Know when your cards move.</h1>
+        <p class="hero-pitch">
+          CardWatch tracks prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh! and One Piece cards,
+          and alerts you on Discord when a price changes.
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if hero_cards %}
+      <div class="hero-fan" aria-hidden="true">
+        {% for card in hero_cards %}
+          <img class="fan-card" src="{{ card.image_url }}" alt="">
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  {% if not user %}
+    <section class="how-it-works">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-number">1</span>
+          <h3>Search</h3>
+          <p>Find any card from four games, down to the exact printing.</p>
+        </li>
+        <li>
+          <span class="step-number">2</span>
+          <h3>Track</h3>
+          <p>Add it to your watchlist and choose how big a move matters to you.</p>
+        </li>
+        <li>
+          <span class="step-number">3</span>
+          <h3>Get alerted</h3>
+          <p>CardWatch checks prices every 30 minutes and messages you on Discord.</p>
+        </li>
+      </ol>
+    </section>
+  {% endif %}
+
+  {% if popular_groups %}
+    <section class="popular">
+      <h2>Most watched on CardWatch</h2>
+
+      {% for game, game_cards in popular_groups %}
+        <section class="game-section">
+          <h3 class="game-heading">{{ game_names[game] }}</h3>
+
+          <ul class="card-grid">
+            {% for card in game_cards %}
+              <li class="card-tile">
+                {% if card.image_url %}
+                  <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+                {% else %}
+                  <div class="card-placeholder">No image yet</div>
+                {% endif %}
+
+                <h4>{{ card.card_name }}</h4>
+                {% if card.set_name %}
+                  <p class="meta">{{ card.set_name }}</p>
+                {% endif %}
+                <p class="price">
+                  {% if card.last_price is not none %}
+                    ${{ "%.2f"|format(card.last_price) }}
+                  {% else %}
+                    No price yet
+                  {% endif %}
+                </p>
+                <p class="watchers">
+                  {{ card.watchers }} {{ "watcher" if card.watchers == 1 else "watchers" }}
+                </p>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if not user %}
+    <section class="final-cta">
+      <h2>Start your watchlist</h2>
+      <p>It's free. All you need is a Discord account.</p>
+      <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
+    </section>
+  {% endif %}
+{% endblock %}

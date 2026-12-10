@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}My Watchlist · CardWatch{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>My Watchlist</h1>
+    {% if total %}
+      <p class="meta">{{ total }} {{ "card" if total == 1 else "cards" }}</p>
+    {% endif %}
+  </div>
+
+  {% if groups %}
+    {% for game, game_cards in groups %}
+      <section class="game-section">
+        {% if groups|length > 1 %}
+          <h2 class="game-heading">
+            {{ game_names[game] }}
+            <span class="count">({{ game_cards|length }})</span>
+          </h2>
+        {% endif %}
+
+        <ul class="card-grid">
+          {% for card in game_cards %}
+            <li class="card-tile">
+              <a class="card-link" href="{{ url_for('card_detail', game=card.game, card_id=card.card_id) }}">
+                {% if card.image_url %}
+                  <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+                {% else %}
+                  <div class="card-placeholder">No image yet</div>
+                {% endif %}
+
+                <h3>{{ card.card_name }}</h3>
+                {% if card.set_name %}
+                  <p class="meta">{{ card.set_name }}</p>
+                {% endif %}
+                <p class="price">
+                  {% if card.last_price is not none %}
+                    ${{ "%.2f"|format(card.last_price) }}
+                  {% else %}
+                    No price yet
+                  {% endif %}
+                </p>
+                <p class="meta">Alert at ±${{ "%.2f"|format(card.alert_threshold) }}</p>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">
+      <p>You're not tracking any cards yet.</p>
+      <a href="{{ url_for('search') }}">Search for a card to track</a>
+    </div>
+  {% endif %}
+{% endblock %}
