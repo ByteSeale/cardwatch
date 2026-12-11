@@ -103,6 +103,7 @@ def inject_globals():
         "bot_invite_url": BOT_INVITE_URL,
         "social_links": SOCIAL_LINKS,
         "current_year": datetime.now(timezone.utc).year,
+        "asset_version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:8],
     }
 
 
