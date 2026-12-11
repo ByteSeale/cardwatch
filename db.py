@@ -292,6 +292,43 @@ def get_share_by_token(token):
         ).fetchone()
 
 
+def get_biggest_mover(user_id, hours=24):
+    """The card on a user's watchlist whose price moved the most in the last few hours."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT
+                t.card_name,
+                t.version,
+                t.game,
+                t.card_id,
+                t.last_price,
+                t.last_price - earlier.price_usd AS change
+            FROM tracked_cards AS t
+            JOIN LATERAL (
+                SELECT price_usd FROM price_history
+                WHERE price_history.game = t.game
+                AND price_history.card_id = t.card_id
+                AND recorded_at <= now() - make_interval(hours => %s)
+                ORDER BY recorded_at DESC
+                LIMIT 1
+            ) AS earlier ON true
+            WHERE t.user_id = %s
+            AND t.last_price IS NOT NULL
+            AND earlier.price_usd IS NOT NULL
+            ORDER BY abs(t.last_price - earlier.price_usd) DESC
+            LIMIT 1
+            """,
+            (hours, str(user_id)),
+        ).fetchone()
+
+def delete_user_data(user_id):
+    """Remove everything Foilbeat stores about one person: their watchlist and share link."""
+    with get_connection() as conn:
+        conn.execute("DELETE FROM tracked_cards WHERE user_id = %s", (str(user_id),))
+        conn.execute("DELETE FROM watchlist_shares WHERE user_id = %s", (str(user_id),))
+
+
 if __name__ == "__main__":
     init_db()
     print("Database initialized.")

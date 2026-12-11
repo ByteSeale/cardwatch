@@ -183,12 +183,34 @@ def home():
         key=lambda c: (c["watchers"], c["last_price"] or 0),
         reverse=True,
     )[:3]
+
+    stats = None
+    if "user" in session:
+        user_id = session["user"]["id"]
+        cards = db.get_watchlist(user_id)
+        stats = {
+            "count": len(cards),
+            "value": sum(c["last_price"] for c in cards if c["last_price"] is not None),
+            "mover": db.get_biggest_mover(user_id),
+        }
+
     return render_template(
         "home.html",
         popular_groups=group_by_game(popular),
         hero_cards=hero_cards,
         game_names=GAME_NAMES,
+        stats=stats,
     )
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
 
 
 @app.route("/watchlist")
@@ -468,6 +490,14 @@ def callback():
 @app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
+    return redirect(url_for("home"))
+
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    db.delete_user_data(session["user"]["id"])
+    session.clear()
+    flash("Your Foilbeat data has been deleted, and you've been logged out.", "info")
     return redirect(url_for("home"))
 
 
