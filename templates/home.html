@@ -9,6 +9,9 @@
         <div class="hero-actions">
           <a class="button" href="{{ url_for('watchlist') }}">Go to my watchlist</a>
           <a class="button button-secondary" href="{{ url_for('search') }}">Find a card</a>
+                    <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
+            Add CardWatch to Discord
+          </a>
         </div>
       {% else %}
         <h1>Know when your cards move.</h1>
@@ -18,6 +21,9 @@
         </p>
         <div class="hero-actions">
           <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
+                    <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
+            Add CardWatch to Discord
+          </a>
         </div>
       {% endif %}
     </div>

@@ -1,5 +1,6 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
+import math
 import os
 import re
 import secrets
@@ -7,10 +8,14 @@ from urllib.parse import urlencode
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Flask, abort, flash, make_response, redirect, render_template, request, session, url_for
+)
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 import db
-from cards import get_card_by_id, search_printings
+from cards import get_cached_card, get_card_by_id, search_printings
 
 load_dotenv()
 
@@ -18,16 +23,66 @@ DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID")
 DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET")
 DISCORD_REDIRECT_URI = os.getenv("DISCORD_REDIRECT_URI")
 DISCORD_API = "https://discord.com/api"
+SECURE_COOKIES = os.getenv("SECURE_COOKIES", "false").lower() == "true"
+
+BOT_INVITE_URL = "https://discord.com/oauth2/authorize?" + urlencode({
+    "client_id": DISCORD_CLIENT_ID,
+    "scope": "bot applications.commands",
+    "permissions": "0",
+})
+SOCIAL_LINKS = [
+    ("Ko-fi", "https://ko-fi.com/xxnerfy"),
+    ("X", "https://x.com/xxnerfy_twitch"),
+    ("Twitch", "https://www.twitch.tv/xxnerfy"),
+]
 GAME_NAMES = {
     "mtg": "Magic: The Gathering",
     "pokemon": "Pokémon TCG",
     "yugioh": "Yu-Gi-Oh!",
     "onepiece": "One Piece TCG",
 }
+SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
+MAX_CARD_ID_LENGTH = 200
+
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' https: data:",
+    "connect-src 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "object-src 'none'",
+])
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if not app.secret_key:
+    raise RuntimeError("FLASK_SECRET_KEY is not set. Add it to .env (or Railway's variables).")
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=SECURE_COOKIES,
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 csrf = CSRFProtect(app)
+
+
+@app.after_request
+def add_security_headers(response):
+    """Tell browsers how to protect visitors on every page."""
+    response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if SECURE_COOKIES:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return response
 
 
 def login_required(view):
@@ -38,9 +93,17 @@ def login_required(view):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapped
+
+
 @app.context_processor
-def inject_user():
-    return {"user": session.get("user")}
+def inject_globals():
+    """Values every template can use."""
+    return {
+        "user": session.get("user"),
+        "bot_invite_url": BOT_INVITE_URL,
+        "social_links": SOCIAL_LINKS,
+        "current_year": datetime.now(timezone.utc).year,
+    }
 
 
 @app.template_filter("anchor")
@@ -48,6 +111,69 @@ def anchor_id(card_id):
     """Turn a card ID into something safe to use as an HTML id, like result-46986414-LOB-001."""
     return re.sub(r"[^A-Za-z0-9_-]", "-", card_id)
 
+
+def parse_threshold(value):
+    """A dollar amount from $0.01 to $100,000, rounded to cents, or None if it isn't one."""
+    try:
+        amount = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(amount) or not 0.01 <= amount <= 100_000:
+        return None
+    return round(amount, 2)
+
+
+def read_card_form():
+    """The game and card ID sent by a form. Stops the request if either is missing or invalid."""
+    game = request.form.get("game", "")
+    card_id = request.form.get("card_id", "")
+    if game not in GAME_NAMES or not card_id or len(card_id) > MAX_CARD_ID_LENGTH:
+        abort(400)
+    return game, card_id
+
+
+def group_by_game(cards):
+    """Split cards into (game, cards) groups, in a fixed game order, skipping empty games."""
+    groups = []
+    for game in GAME_NAMES:
+        game_cards = [c for c in cards if c["game"] == game]
+        if game_cards:
+            groups.append((game, game_cards))
+    return groups
+
+
+def price_changes(rows):
+    """Keep only the snapshots where the price changed, newest first."""
+    changes = []
+    previous = None
+
+    for row in rows:
+        if row["price_usd"] is None:
+            continue
+        price = round(row["price_usd"], 2)
+        if price == previous:
+            continue
+
+        if previous is None:
+            direction = "start"
+        elif price > previous:
+            direction = "up"
+        else:
+            direction = "down"
+
+        changes.append({
+            "price": price,
+            "recorded_at": row["recorded_at"],
+            "direction": direction,
+            "difference": None if previous is None else price - previous,
+        })
+        previous = price
+
+    changes.reverse()
+    return changes
+
+
+# ----- Pages -----
 
 @app.route("/")
 def home():
@@ -63,16 +189,6 @@ def home():
         hero_cards=hero_cards,
         game_names=GAME_NAMES,
     )
-
-
-def group_by_game(cards):
-    """Split cards into (game, cards) groups, in a fixed game order, skipping empty games."""
-    groups = []
-    for game in GAME_NAMES:
-        game_cards = [c for c in cards if c["game"] == game]
-        if game_cards:
-            groups.append((game, game_cards))
-    return groups
 
 
 @app.route("/watchlist")
@@ -111,40 +227,11 @@ def watchlist():
     )
 
 
-def price_changes(rows):
-    """Keep only the snapshots where the price changed, newest first."""
-    changes = []
-    previous = None
-
-    for row in rows:
-        if row["price_usd"] is None:
-            continue
-        price = round(row["price_usd"], 2)
-        if price == previous:
-            continue
-
-        if previous is None:
-            direction = "start"
-        elif price > previous:
-            direction = "up"
-        else:
-            direction = "down"
-
-        changes.append({
-            "price": price,
-            "recorded_at": row["recorded_at"],
-            "direction": direction,
-            "difference": None if previous is None else price - previous,
-        })
-        previous = price
-
-    changes.reverse()
-    return changes
-
-
 @app.route("/card/<game>/<path:card_id>")
 @login_required
 def card_detail(game, card_id):
+    if game not in GAME_NAMES or len(card_id) > MAX_CARD_ID_LENGTH:
+        abort(404)
     card = db.get_tracked_card(session["user"]["id"], game, card_id)
     if not card:
         abort(404)
@@ -157,13 +244,14 @@ def card_detail(game, card_id):
         game_names=GAME_NAMES,
     )
 
+
 @app.route("/search")
 @login_required
 def search():
     game = request.args.get("game", "mtg")
     if game not in GAME_NAMES:
         game = "mtg"
-    query = request.args.get("q", "").strip()
+    query = request.args.get("q", "").strip()[:100]
 
     results = []
     error = None
@@ -188,24 +276,21 @@ def search():
     )
 
 
+# ----- Changing your watchlist -----
+
 @app.route("/track", methods=["POST"])
 @login_required
 def track():
-    game = request.form.get("game", "")
-    card_id = request.form.get("card_id", "")
-    query = request.form.get("q", "")
-    if game not in GAME_NAMES or not card_id:
-        abort(400)
+    game, card_id = read_card_form()
+    query = request.form.get("q", "")[:100]
+    threshold = parse_threshold(request.form.get("threshold")) or 1.0
 
-    try:
-        threshold = max(float(request.form.get("threshold", 1.0)), 0.01)
-    except ValueError:
-        threshold = 1.0
-
-    try:
-        card = get_card_by_id(game, card_id)
-    except Exception:
-        card = None
+    card = get_cached_card(game, card_id)
+    if not card:
+        try:
+            card = get_card_by_id(game, card_id)
+        except Exception:
+            card = None
     if not card:
         flash("Sorry, we couldn't load that card. Please try again.", "error")
         return redirect(url_for("search", game=game, q=query))
@@ -231,18 +316,15 @@ def track():
     else:
         flash(f"You're already tracking {label}", "info")
     return redirect(url_for("search", game=game, q=query, _anchor=f"result-{anchor_id(card_id)}"))
+
+
 @app.route("/threshold", methods=["POST"])
 @login_required
 def change_threshold():
-    game = request.form.get("game", "")
-    card_id = request.form.get("card_id", "")
-    if game not in GAME_NAMES or not card_id:
-        abort(400)
-
-    try:
-        threshold = max(float(request.form.get("threshold", "")), 0.01)
-    except ValueError:
-        flash("Please enter a dollar amount, like 1.50", "error")
+    game, card_id = read_card_form()
+    threshold = parse_threshold(request.form.get("threshold"))
+    if threshold is None:
+        flash("Please enter a dollar amount from 0.01 to 100,000, like 1.50", "error")
         return redirect(url_for("card_detail", game=game, card_id=card_id))
 
     if db.update_threshold(session["user"]["id"], game, card_id, threshold):
@@ -255,11 +337,7 @@ def change_threshold():
 @app.route("/untrack", methods=["POST"])
 @login_required
 def untrack():
-    game = request.form.get("game", "")
-    card_id = request.form.get("card_id", "")
-    if game not in GAME_NAMES or not card_id:
-        abort(400)
-
+    game, card_id = read_card_form()
     card = db.get_tracked_card(session["user"]["id"], game, card_id)
     if card and db.untrack_card(session["user"]["id"], game, card_id):
         flash(f"Stopped tracking {card['card_name']}", "info")
@@ -275,7 +353,7 @@ def untrack_bulk():
     removed = 0
     for value in selected[:500]:
         game, _, card_id = value.partition("|")
-        if game in GAME_NAMES and card_id:
+        if game in GAME_NAMES and card_id and len(card_id) <= MAX_CARD_ID_LENGTH:
             if db.untrack_card(session["user"]["id"], game, card_id):
                 removed += 1
 
@@ -286,8 +364,7 @@ def untrack_bulk():
     return redirect(url_for("watchlist"))
 
 
-SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
-
+# ----- Sharing -----
 
 @app.route("/share", methods=["POST"])
 @login_required
@@ -317,14 +394,19 @@ def shared_watchlist(token):
         abort(404)
 
     cards = db.get_watchlist(share["user_id"])
-    return render_template(
+    response = make_response(render_template(
         "shared.html",
         owner=share["username"],
         groups=group_by_game(cards),
         total=len(cards),
         game_names=GAME_NAMES,
-    )
+    ))
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
+
+# ----- Logging in with Discord -----
 
 @app.route("/login")
 def login():
@@ -374,6 +456,7 @@ def callback():
     discord_user = user_response.json()
 
     session.clear()
+    session.permanent = True
     session["user"] = {
         "id": discord_user["id"],
         "username": discord_user.get("global_name") or discord_user["username"],
@@ -382,7 +465,7 @@ def callback():
     return redirect(url_for("home"))
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("home"))

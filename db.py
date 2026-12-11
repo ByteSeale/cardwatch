@@ -1,17 +1,30 @@
+import atexit
 import os
 from datetime import datetime, timedelta, timezone
 
 import psycopg
-from psycopg.rows import dict_row
 from dotenv import load_dotenv
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 
+pool = ConnectionPool(
+    DATABASE_URL,
+    min_size=1,
+    max_size=5,
+    kwargs={"row_factory": dict_row, "prepare_threshold": None},
+    check=ConnectionPool.check_connection,
+    open=True,
+)
+atexit.register(pool.close)
+
+
 def get_connection():
-    """Open a connection to Postgres. Rows come back as dictionaries."""
-    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    """Borrow a connection from the pool. Rows come back as dictionaries."""
+    return pool.connection()
 
 
 def init_db():

@@ -30,7 +30,10 @@
               {% endif %}
               {{ user.username }}
             </span>
-            <a class="button button-secondary" href="{{ url_for('logout') }}">Log out</a>
+                        <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="button-secondary">Log out</button>
+            </form>
           {% else %}
             <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
           {% endif %}
@@ -53,9 +56,21 @@
     </main>
 
     <footer class="site-footer">
-      <div class="container">
-        <p>
-                    CardWatch · Prices from Scryfall, TCGdex, YGOPRODeck and OPTCG API.
+      <div class="container footer-inner">
+        <nav class="footer-links" aria-label="CardWatch elsewhere">
+          <a class="button button-small" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
+            Add the bot to Discord
+          </a>
+          {% for name, url in social_links %}
+            <a class="button button-secondary button-small" href="{{ url }}" target="_blank" rel="noopener noreferrer">
+              {{ name }}
+            </a>
+          {% endfor %}
+        </nav>
+        <p class="footer-copyright">© {{ current_year }} CardWatch</p>
+        <p class="footer-credits">
+          Prices from Scryfall, TCGdex, YGOPRODeck and OPTCG API.
+          Not affiliated with any card game publisher.
         </p>
       </div>
     </footer>

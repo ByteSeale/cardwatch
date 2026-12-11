@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote_plus
+import time
+from urllib.parse import quote, quote_plus
 
 import requests
 
@@ -11,6 +12,10 @@ HEADERS = {
 SCRYFALL_URL = "https://api.scryfall.com"
 TCGDEX_URL = "https://api.tcgdex.net/v2/en/cards"
 YGO_URL = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
+
+SEARCH_CACHE_SECONDS = 600
+_search_cache = {}
+_card_cache = {}
 OPTCG_URL = "https://optcgapi.com/api/sets"
 
 
@@ -68,7 +73,9 @@ def _mtg_versions(card):
 def get_mtg_card(card_id):
     """One Magic card version. Old IDs with no finish count as non-foil."""
     scryfall_id, _, finish = card_id.partition("|")
-    response = requests.get(f"{SCRYFALL_URL}/cards/{scryfall_id}", headers=HEADERS, timeout=15)
+    response = requests.get(
+        f"{SCRYFALL_URL}/cards/{quote(scryfall_id, safe='')}", headers=HEADERS, timeout=15
+    )
     if response.status_code != 200:
         return None
     card = _mtg_version(response.json(), finish if finish in MTG_FINISHES else "nonfoil")
@@ -130,7 +137,7 @@ def _pokemon_versions(card):
 
 def _fetch_pokemon(tcgdex_id):
     """The full TCGdex record for one card, or None."""
-    response = requests.get(f"{TCGDEX_URL}/{tcgdex_id}", headers=HEADERS, timeout=15)
+    response = requests.get(f"{TCGDEX_URL}/{quote(tcgdex_id, safe='')}", headers=HEADERS, timeout=15)
     return response.json() if response.status_code == 200 else None
 
 
@@ -232,7 +239,9 @@ def _onepiece_version(card):
 def get_onepiece_card(card_id):
     """One One Piece card art, by its image ID."""
     card_set_id = card_id.split("_")[0]
-    response = requests.get(f"{OPTCG_URL}/card/{card_set_id}/", headers=HEADERS, timeout=15)
+    response = requests.get(
+        f"{OPTCG_URL}/card/{quote(card_set_id, safe='')}/", headers=HEADERS, timeout=15
+    )
     if response.status_code != 200:
         return None
     data = response.json()
@@ -282,9 +291,35 @@ def get_card_by_id(game, card_id):
 
 
 def search_printings(game, query):
-    """Search one game by name. Every result is one version you can track."""
+    """Search one game by name. Every result is one version you can track.
+    Results are remembered for a few minutes, so repeat searches are instant."""
     searcher = SEARCH.get(game)
-    return searcher(query) if searcher and query else []
+    if not searcher or not query:
+        return []
+
+    key = (game, query.strip().lower())
+    saved = _search_cache.get(key)
+    if saved and time.time() - saved[0] < SEARCH_CACHE_SECONDS:
+        return saved[1]
+
+    results = searcher(query)
+    if len(_search_cache) > 500:
+        _search_cache.clear()
+        _card_cache.clear()
+
+    now = time.time()
+    _search_cache[key] = (now, results)
+    for card in results:
+        _card_cache[(game, card["card_id"])] = (now, card)
+    return results
+
+
+def get_cached_card(game, card_id):
+    """A card from a recent search, or None if it isn't saved (or is too old)."""
+    saved = _card_cache.get((game, card_id))
+    if saved and time.time() - saved[0] < SEARCH_CACHE_SECONDS:
+        return saved[1]
+    return None
 
 
 def search_card(game, name):

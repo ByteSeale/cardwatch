@@ -141,6 +141,47 @@ img {
   padding: 1.5rem 0;
 }
 
+.site-footer {
+  position: relative;
+}
+
+.site-footer::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 50%, transparent 100%);
+}
+
+.footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.footer-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.footer-copyright {
+  margin: 0.5rem 0 0;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.footer-credits {
+  max-width: 520px;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 /* ===== Price colors ===== */
 .price-up {
   color: var(--price-up);
@@ -1096,4 +1137,8 @@ select:focus {
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.logout-form {
+  margin: 0;
 }

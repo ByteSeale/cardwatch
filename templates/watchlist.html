@@ -69,7 +69,8 @@
       {% endif %}
     </section>
 
-    <form id="bulk-form" method="post" action="{{ url_for('untrack_bulk') }}" data-confirm="Stop tracking these cards?">
+    <form id="bulk-form" method="post" action="{{ url_for('untrack_bulk') }}"
+          data-confirm="Stop tracking these cards?" data-keep-scroll>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>
 
@@ -121,7 +122,7 @@
                 {% endif %}
 
                 <form method="post" action="{{ url_for('untrack') }}"
-                      data-confirm="Stop tracking {{ card.card_name }}?">
+                      data-confirm="Stop tracking {{ card.card_name }}?" data-keep-scroll>
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="game" value="{{ card.game }}">
                   <input type="hidden" name="card_id" value="{{ card.card_id }}">

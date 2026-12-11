@@ -1,5 +1,6 @@
 // Our own confirm pop-up. Any form with a data-confirm="..." message uses it.
 // An optional data-confirm-button="..." changes the red button's label.
+// Forms with data-keep-scroll bring you back to the same spot on the page afterwards.
 const dialog = document.getElementById("confirm-dialog");
 const dialogMessage = document.getElementById("confirm-message");
 const confirmButton = document.getElementById("confirm-button");
@@ -8,16 +9,24 @@ let pendingForm = null;
 document.addEventListener("submit", (event) => {
   const form = event.target;
   const message = form.dataset.confirm;
-  if (!dialog || !message || form.dataset.confirmed === "yes") {
+
+  if (dialog && message && form.dataset.confirmed !== "yes") {
+    event.preventDefault();
+    pendingForm = form;
+    dialogMessage.textContent = message;
+    confirmButton.textContent = form.dataset.confirmButton || "Remove";
+    dialog.returnValue = "";
+    dialog.showModal();
     return;
   }
 
-  event.preventDefault();
-  pendingForm = form;
-  dialogMessage.textContent = message;
-  confirmButton.textContent = form.dataset.confirmButton || "Remove";
-  dialog.returnValue = "";
-  dialog.showModal();
+  if ("keepScroll" in form.dataset) {
+    try {
+      sessionStorage.setItem("keepScrollY", String(window.scrollY));
+    } catch {
+      // Storage can be turned off in some browsers. The page just starts at the top.
+    }
+  }
 });
 
 if (dialog) {
@@ -28,6 +37,18 @@ if (dialog) {
     }
     pendingForm = null;
   });
+}
+
+
+// Go back to the spot you were at before a data-keep-scroll form reloaded the page.
+try {
+  const savedScroll = sessionStorage.getItem("keepScrollY");
+  if (savedScroll !== null) {
+    sessionStorage.removeItem("keepScrollY");
+    window.scrollTo(0, Number(savedScroll));
+  }
+} catch {
+  // Storage is turned off. Nothing to restore.
 }
 
 
@@ -76,9 +97,9 @@ if (bulkBar) {
   });
 }
 
+
 // Show every <time datetime="..."> in the visitor's own time zone.
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 document.querySelectorAll("time[datetime]").forEach((el) => {
   el.textContent = timeFormat.format(new Date(el.dateTime));
 });
-
