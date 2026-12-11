@@ -22,18 +22,25 @@
 
         <nav class="site-nav" aria-label="Main">
           {% if user %}
-            <a href="{{ url_for('watchlist') }}" {% if request.endpoint == 'watchlist' %}aria-current="page"{% endif %}>My Watchlist</a>
-            <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Search</a>
-            <span class="user">
-              {% if user.avatar %}
-                <img class="avatar" src="https://cdn.discordapp.com/avatars/{{ user.id }}/{{ user.avatar }}.png?size=64" alt="" width="28" height="28">
-              {% endif %}
-              {{ user.username }}
-            </span>
-                        <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="button-secondary">Log out</button>
-            </form>
+            <details class="user-menu">
+              <summary class="user-menu-button">
+                {% if user.avatar %}
+                  <img class="avatar" src="https://cdn.discordapp.com/avatars/{{ user.id }}/{{ user.avatar }}.png?size=64" alt="" width="32" height="32">
+                {% endif %}
+                <span>{{ user.username }}</span>
+                <span class="chevron" aria-hidden="true">▾</span>
+              </summary>
+
+              <div class="user-menu-panel">
+                <a href="{{ url_for('watchlist') }}" {% if request.endpoint == 'watchlist' %}aria-current="page"{% endif %}>My Watchlist</a>
+                <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Find a card</a>
+                <a href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">Add Foilbeat to Discord ↗</a>
+                <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="menu-logout">Log out</button>
+                </form>
+              </div>
+            </details>
           {% else %}
             <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
           {% endif %}
@@ -74,14 +81,14 @@
         </p>
       </div>
     </footer>
-    
+
     <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
       <form method="dialog">
         <h2 id="confirm-title">Are you sure?</h2>
         <p id="confirm-message"></p>
         <div class="dialog-actions">
           <button value="cancel" class="button-secondary" autofocus>Cancel</button>
-            <button value="confirm" class="danger" id="confirm-button">Remove</button>
+          <button value="confirm" class="danger" id="confirm-button">Remove</button>
         </div>
       </form>
     </dialog>

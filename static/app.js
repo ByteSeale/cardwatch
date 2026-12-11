@@ -103,3 +103,24 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 document.querySelectorAll("time[datetime]").forEach((el) => {
   el.textContent = timeFormat.format(new Date(el.dateTime));
 });
+
+
+
+// User menu: close it when you click somewhere else or press Esc.
+const userMenu = document.querySelector(".user-menu");
+
+if (userMenu) {
+  document.addEventListener("click", (event) => {
+    if (!userMenu.contains(event.target)) {
+      userMenu.open = false;
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && userMenu.open) {
+      userMenu.open = false;
+      userMenu.querySelector("summary").focus();
+    }
+  });
+}
+

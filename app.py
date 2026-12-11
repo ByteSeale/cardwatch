@@ -183,11 +183,23 @@ def home():
         key=lambda c: (c["watchers"], c["last_price"] or 0),
         reverse=True,
     )[:3]
+
+    stats = None
+    if "user" in session:
+        user_id = session["user"]["id"]
+        cards = db.get_watchlist(user_id)
+        stats = {
+            "count": len(cards),
+            "value": sum(c["last_price"] for c in cards if c["last_price"] is not None),
+            "mover": db.get_biggest_mover(user_id),
+        }
+
     return render_template(
         "home.html",
         popular_groups=group_by_game(popular),
         hero_cards=hero_cards,
         game_names=GAME_NAMES,
+        stats=stats,
     )
 
 

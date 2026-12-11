@@ -5,13 +5,40 @@
     <div class="hero-text">
       {% if user %}
         <h1>Welcome back, {{ user.username }}!</h1>
-        <p class="hero-pitch">Your cards are being watched. Here's what's popular on Foilbeat right now.</p>
+        <p class="hero-pitch">Here's how your cards are doing, and what's popular on Foilbeat right now.</p>
+
+        {% if stats %}
+          <dl class="hero-stats">
+            <div class="stat">
+              <dt>Cards watched</dt>
+              <dd class="stat-value">{{ stats.count }}</dd>
+            </div>
+            <div class="stat">
+              <dt>Watchlist value</dt>
+              <dd class="stat-value">${{ "{:,.2f}".format(stats.value) }}</dd>
+            </div>
+            <div class="stat">
+              <dt>Biggest move today</dt>
+              {% if stats.mover %}
+                {% set change = stats.mover.change %}
+                <dd class="stat-value {% if change > 0 %}price-up{% elif change < 0 %}price-down{% endif %}">
+                  {{ "+" if change > 0 else ("−" if change < 0 else "") }}${{ "%.2f"|format(change|abs) }}
+                </dd>
+                <dd class="stat-detail">
+                  <a href="{{ url_for('card_detail', game=stats.mover.game, card_id=stats.mover.card_id) }}">
+                    {{ stats.mover.card_name }}{% if stats.mover.version %} ({{ stats.mover.version }}){% endif %}
+                  </a>
+                </dd>
+              {% else %}
+                <dd class="stat-value stat-empty">No moves yet</dd>
+              {% endif %}
+            </div>
+          </dl>
+        {% endif %}
+
         <div class="hero-actions">
           <a class="button" href="{{ url_for('watchlist') }}">Go to my watchlist</a>
           <a class="button button-secondary" href="{{ url_for('search') }}">Find a card</a>
-                    <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
-            Add Foilbeat to Discord
-          </a>
         </div>
       {% else %}
         <h1>Know when your cards move.</h1>
@@ -21,7 +48,7 @@
         </p>
         <div class="hero-actions">
           <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
-                    <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
+          <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
             Add Foilbeat to Discord
           </a>
         </div>
@@ -80,6 +107,9 @@
                 <h4>{{ card.card_name }}</h4>
                 {% if card.set_name %}
                   <p class="meta">{{ card.set_name }}</p>
+                {% endif %}
+                {% if card.version %}
+                  <p class="version-badge">{{ card.version }}</p>
                 {% endif %}
                 <p class="price">
                   {% if card.last_price is not none %}
