@@ -1,5 +1,6 @@
 from functools import wraps
 import os
+import re
 import secrets
 from urllib.parse import urlencode
 
@@ -39,6 +40,12 @@ def login_required(view):
 @app.context_processor
 def inject_user():
     return {"user": session.get("user")}
+
+
+@app.template_filter("anchor")
+def anchor_id(card_id):
+    """Turn a card ID into something safe to use as an HTML id, like result-46986414-LOB-001."""
+    return re.sub(r"[^A-Za-z0-9_-]", "-", card_id)
 
 
 @app.route("/")
@@ -187,15 +194,18 @@ def track():
         card["price_usd"],
         image_url=card["image_url"],
         set_name=card["set_name"],
+        version=card["version"],
+        listing_url=card["listing_url"],
     )
-    if card["price_usd"] is not None:
+    if added and card["price_usd"] is not None:
         db.record_price(card["card_id"], card["game"], card["price_usd"])
 
+    label = f"{card['name']} ({card['version']})" if card["version"] else card["name"]
     if added:
-        flash(f"✓ Now tracking {card['name']}", "success")
+        flash(f"✓ Now tracking {label}", "success")
     else:
-        flash(f"You're already tracking {card['name']}", "info")
-    return redirect(url_for("search", game=game, q=query, _anchor=f"result-{card_id}"))
+        flash(f"You're already tracking {label}", "info")
+    return redirect(url_for("search", game=game, q=query, _anchor=f"result-{anchor_id(card_id)}"))
 @app.route("/threshold", methods=["POST"])
 @login_required
 def change_threshold():
@@ -230,6 +240,24 @@ def untrack():
         flash(f"Stopped tracking {card['card_name']}", "info")
     else:
         flash("That card isn't on your watchlist.", "error")
+    return redirect(url_for("watchlist"))
+
+
+@app.route("/untrack-bulk", methods=["POST"])
+@login_required
+def untrack_bulk():
+    selected = request.form.getlist("cards")
+    removed = 0
+    for value in selected[:500]:
+        game, _, card_id = value.partition("|")
+        if game in GAME_NAMES and card_id:
+            if db.untrack_card(session["user"]["id"], game, card_id):
+                removed += 1
+
+    if removed:
+        flash(f"Stopped tracking {removed} {'card' if removed == 1 else 'cards'}", "info")
+    else:
+        flash("No cards were selected.", "error")
     return redirect(url_for("watchlist"))
 
 

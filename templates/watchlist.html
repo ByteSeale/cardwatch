@@ -11,6 +11,10 @@
   </div>
 
   {% if groups %}
+    <form id="bulk-form" method="post" action="{{ url_for('untrack_bulk') }}" data-confirm="Stop tracking these cards?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+
     {% for game, game_cards in groups %}
       <section class="game-section">
         {% if groups|length > 1 %}
@@ -23,6 +27,10 @@
         <ul class="card-grid">
           {% for card in game_cards %}
             <li class="card-tile">
+              <input type="checkbox" class="select-card" name="cards" form="bulk-form"
+                     value="{{ card.game }}|{{ card.card_id }}"
+                     aria-label="Select {{ card.card_name }}{% if card.version %} ({{ card.version }}){% endif %}">
+
               <a class="card-link" href="{{ url_for('card_detail', game=card.game, card_id=card.card_id) }}">
                 {% if card.image_url %}
                   <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
@@ -34,6 +42,9 @@
                 {% if card.set_name %}
                   <p class="meta">{{ card.set_name }}</p>
                 {% endif %}
+                {% if card.version %}
+                  <p class="version-badge">{{ card.version }}</p>
+                {% endif %}
                 <p class="price">
                   {% if card.last_price is not none %}
                     ${{ "%.2f"|format(card.last_price) }}
@@ -43,11 +54,34 @@
                 </p>
                 <p class="meta">Alert at ±${{ "%.2f"|format(card.alert_threshold) }}</p>
               </a>
+
+              <div class="tile-actions">
+                {% if card.listing_url %}
+                  <a class="listing-link" href="{{ card.listing_url }}" target="_blank" rel="noopener noreferrer">
+                    Listing ↗
+                  </a>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('untrack') }}"
+                      data-confirm="Stop tracking {{ card.card_name }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="game" value="{{ card.game }}">
+                  <input type="hidden" name="card_id" value="{{ card.card_id }}">
+                  <button type="submit" class="danger button-small">Remove</button>
+                </form>
+              </div>
             </li>
           {% endfor %}
         </ul>
       </section>
     {% endfor %}
+
+    <div id="bulk-bar" class="bulk-bar" hidden>
+      <span><strong id="bulk-count">0</strong> selected</span>
+      <button type="button" id="bulk-select-all" class="button-secondary button-small">Select all</button>
+      <button type="button" id="bulk-clear" class="button-secondary button-small">Clear</button>
+      <button type="submit" form="bulk-form" class="danger button-small">Remove selected</button>
+    </div>
   {% else %}
     <div class="empty-state">
       <p>You're not tracking any cards yet.</p>

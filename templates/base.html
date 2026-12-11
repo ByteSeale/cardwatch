@@ -59,5 +59,18 @@
         </p>
       </div>
     </footer>
+    
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <h2 id="confirm-title">Are you sure?</h2>
+        <p id="confirm-message"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button-secondary" autofocus>Cancel</button>
+          <button value="confirm" class="danger">Remove</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   </body>
 </html>

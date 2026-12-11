@@ -36,7 +36,7 @@
   {% if results %}
     <ul class="card-grid">
       {% for result in results %}
-        <li class="card-tile" id="result-{{ result.card_id }}">
+        <li class="card-tile" id="result-{{ result.card_id|anchor }}">
           {% if result.image_url %}
             <img src="{{ result.image_url }}" alt="{{ result.name }}" loading="lazy">
           {% else %}
@@ -45,6 +45,9 @@
 
           <h2>{{ result.name }}</h2>
           <p class="meta">{{ result.set_name or "Unknown set" }}</p>
+          {% if result.version %}
+            <p class="version-badge">{{ result.version }}</p>
+          {% endif %}
           <p class="price">
             {% if result.price_usd is not none %}
               ${{ "%.2f"|format(result.price_usd) }}
@@ -52,6 +55,11 @@
               No price data
             {% endif %}
           </p>
+          {% if result.listing_url %}
+            <a class="listing-link" href="{{ result.listing_url }}" target="_blank" rel="noopener noreferrer">
+              View listing ↗
+            </a>
+          {% endif %}
 
           {% if result.card_id in tracked_ids %}
             <p class="tracked">Tracking ✓</p>

@@ -45,8 +45,8 @@
         </form>
       </div>
 
-      <form method="post" action="{{ url_for('untrack') }}"
-            onsubmit='return confirm({{ ("Stop tracking " ~ card.card_name ~ "?")|tojson }})'>
+            <form method="post" action="{{ url_for('untrack') }}"
+            data-confirm="Stop tracking {{ card.card_name }}?">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="game" value="{{ card.game }}">
         <input type="hidden" name="card_id" value="{{ card.card_id }}">

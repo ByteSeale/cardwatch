@@ -44,35 +44,42 @@ def init_db():
         """)
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS set_name TEXT")
+        conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS version TEXT")
+        conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS listing_url TEXT")
 
 
 def track_card(user_id, game, card_name, card_id, alert_threshold=1.0, last_price=None,
-            image_url=None, set_name=None):
+               image_url=None, set_name=None, version=None, listing_url=None):
     """Add a card to a user's watchlist. Returns False if they already track it."""
     with get_connection() as conn:
         row = conn.execute(
             """
             INSERT INTO tracked_cards
-                (user_id, game, card_name, card_id, alert_threshold, last_price, image_url, set_name)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                (user_id, game, card_name, card_id, alert_threshold, last_price,
+                 image_url, set_name, version, listing_url)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (user_id, game, card_id) DO NOTHING
             RETURNING id
             """,
-            (str(user_id), game, card_name, card_id, alert_threshold, last_price, image_url, set_name),
+            (str(user_id), game, card_name, card_id, alert_threshold, last_price,
+             image_url, set_name, version, listing_url),
         ).fetchone()
         return row is not None
 
 
-def update_card_details(game, card_id, image_url, set_name):
-    """Fill in the image and set name on every watchlist row for one card."""
+def update_card_details(game, card_id, image_url, set_name, version=None, listing_url=None):
+    """Refresh the image, set, version and listing link on every watchlist row for one card."""
     with get_connection() as conn:
         conn.execute(
             """
             UPDATE tracked_cards
-            SET image_url = %s, set_name = %s
+            SET image_url = %s,
+                set_name = %s,
+                version = COALESCE(%s, version),
+                listing_url = COALESCE(%s, listing_url)
             WHERE game = %s AND card_id = %s
             """,
-            (image_url, set_name, game, card_id),
+            (image_url, set_name, version, listing_url, game, card_id),
         )
 
 
@@ -86,8 +93,8 @@ def untrack_card(user_id, game, card_id):
         return cur.rowcount > 0
 
 
-    def update_threshold(user_id, game, card_id, alert_threshold):
-        """Change the alert threshold on one card in one user's watchlist."""
+def update_threshold(user_id, game, card_id, alert_threshold):
+    """Change the alert threshold on one card in one user's watchlist."""
     with get_connection() as conn:
         cur = conn.execute(
             """
@@ -155,6 +162,7 @@ def get_price_history(card_id, game, limit=10):
             (card_id, game, limit),
         ).fetchall()
 
+
 def get_tracked_card(user_id, game, card_id):
     """One card from one user's watchlist, or None if they don't track it."""
     with get_connection() as conn:
@@ -180,6 +188,7 @@ def get_price_history_since(card_id, game, days=90):
             (card_id, game, days),
         ).fetchall()
 
+
 def get_most_watched(per_game=3):
     """The cards tracked by the most people, top few per game."""
     with get_connection() as conn:
@@ -191,7 +200,9 @@ def get_most_watched(per_game=3):
                     card_id,
                     MAX(card_name) AS card_name,
                     MAX(set_name) AS set_name,
+                    MAX(version) AS version,
                     MAX(image_url) AS image_url,
+                    MAX(listing_url) AS listing_url,
                     MAX(last_price) AS last_price,
                     COUNT(*) AS watchers,
                     ROW_NUMBER() OVER (
@@ -206,8 +217,8 @@ def get_most_watched(per_game=3):
             """,
             (per_game,),
         ).fetchall()
-        
-    
+
+
 if __name__ == "__main__":
     init_db()
     print("Database initialized.")
