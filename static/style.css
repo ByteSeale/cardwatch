@@ -1379,3 +1379,23 @@ select:focus {
     animation: none;
   }
 }
+
+.user-menu-panel .menu-delete {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.8rem;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.user-menu-panel .menu-delete:hover {
+  background: #fdecec;
+  box-shadow: none;
+  color: #c62f35;
+  transform: none;
+}

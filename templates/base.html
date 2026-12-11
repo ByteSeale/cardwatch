@@ -39,6 +39,12 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="menu-logout">Log out</button>
                 </form>
+                                <form method="post" action="{{ url_for('delete_account') }}"
+                      data-confirm="Delete all your Foilbeat data? This removes your watchlist and share link, and can't be undone."
+                      data-confirm-button="Delete my data">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="menu-delete">Delete my data</button>
+                </form>
               </div>
             </details>
           {% else %}

@@ -482,6 +482,14 @@ def logout():
     session.clear()
     return redirect(url_for("home"))
 
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    db.delete_user_data(session["user"]["id"])
+    session.clear()
+    flash("Your Foilbeat data has been deleted, and you've been logged out.", "info")
+    return redirect(url_for("home"))
+
 
 if __name__ == "__main__":
     app.run(debug=True, port=8000)

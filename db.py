@@ -322,6 +322,12 @@ def get_biggest_mover(user_id, hours=24):
             (hours, str(user_id)),
         ).fetchone()
 
+def delete_user_data(user_id):
+    """Remove everything Foilbeat stores about one person: their watchlist and share link."""
+    with get_connection() as conn:
+        conn.execute("DELETE FROM tracked_cards WHERE user_id = %s", (str(user_id),))
+        conn.execute("DELETE FROM watchlist_shares WHERE user_id = %s", (str(user_id),))
+
 
 if __name__ == "__main__":
     init_db()
