@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_version) }}">
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -106,6 +106,6 @@
       </form>
     </dialog>
 
-    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+      <script src="{{ url_for('static', filename='app.js', v=asset_version) }}" defer></script>
   </body>
 </html>
