@@ -1461,3 +1461,139 @@ select:focus {
     padding: 1.25rem;
   }
 }
+
+/* ===== Dark mode ===== */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121316;
+  --surface: #1c1d22;
+  --border: #2e3038;
+  --text: #ececef;
+  --text-muted: #a3a6b0;
+  --gold: #f2c14e;
+  --gold-hover: #f6cf6e;
+  --gold-ink: #f2c14e;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --price-up: #ff6b6f;
+  --price-down: #3ecf8e;
+}
+
+/* Gold buttons keep dark text in dark mode */
+[data-theme="dark"] button,
+[data-theme="dark"] .button {
+  color: #1f2024;
+}
+
+[data-theme="dark"] .button-secondary {
+  color: var(--text);
+}
+
+[data-theme="dark"] button.danger {
+  border-color: #ff6b6f;
+  color: #ff6b6f;
+}
+
+[data-theme="dark"] button.danger:hover {
+  background: #d13438;
+  color: #fff;
+}
+
+/* Dark foil header: see-through, but keeps its color */
+[data-theme="dark"] .site-header {
+  background: linear-gradient(
+    115deg,
+    rgba(28, 29, 34, 0.7) 0%,
+    rgba(170, 130, 40, 0.38) 18%,
+    rgba(60, 110, 200, 0.38) 34%,
+    rgba(28, 29, 34, 0.7) 50%,
+    rgba(130, 80, 200, 0.38) 66%,
+    rgba(170, 130, 40, 0.38) 82%,
+    rgba(28, 29, 34, 0.7) 100%
+  );
+  background-size: 300% 100%;
+}
+
+/* Dark hero: see-through panel with soft colored glows */
+[data-theme="dark"] .hero {
+  background:
+    radial-gradient(circle at 20% 0%, rgba(242, 193, 78, 0.18) 0%, transparent 55%),
+    radial-gradient(circle at 85% 100%, rgba(120, 150, 255, 0.12) 0%, transparent 50%),
+    rgba(28, 29, 34, 0.55);
+}
+
+[data-theme="dark"] .hero::before {
+  opacity: 0.5;
+}
+
+/* Soft gold highlights */
+[data-theme="dark"] .site-nav > a[aria-current="page"],
+[data-theme="dark"] .version-badge,
+[data-theme="dark"] .user-menu-panel a[aria-current="page"] {
+  background: rgba(242, 193, 78, 0.16);
+}
+
+[data-theme="dark"] input[type="search"]:focus,
+[data-theme="dark"] input[type="number"]:focus,
+[data-theme="dark"] select:focus {
+  box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.3);
+}
+
+/* Frosted glass that works on dark */
+[data-theme="dark"] .stat,
+[data-theme="dark"] .user-menu-button {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .user-menu-panel .menu-logout {
+  color: #ff6b6f;
+}
+
+[data-theme="dark"] .user-menu-panel .menu-logout:hover,
+[data-theme="dark"] .user-menu-panel .menu-delete:hover {
+  background: rgba(255, 107, 111, 0.14);
+  color: #ff8a8d;
+}
+
+/* Panels that were dark-on-light */
+[data-theme="dark"] .final-cta {
+  background: linear-gradient(135deg, rgba(242, 193, 78, 0.14) 0%, var(--surface) 70%);
+  border: 1px solid rgba(242, 193, 78, 0.3);
+  color: var(--text);
+}
+
+[data-theme="dark"] .final-cta p {
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .bulk-bar {
+  background: #2a2c33;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+[data-theme="dark"] .skip-link {
+  color: var(--bg);
+}
+
+[data-theme="dark"] .share-panel.is-shared {
+  background: linear-gradient(135deg, rgba(242, 193, 78, 0.12) 0%, var(--surface) 60%);
+  border-color: rgba(242, 193, 78, 0.4);
+}
+
+[data-theme="dark"] .alert {
+  background: #3a1d20;
+  border-color: #6b2c31;
+  color: #ffb3b5;
+}
+
+[data-theme="dark"] .legal p,
+[data-theme="dark"] .legal li {
+  color: var(--text);
+}
+
+/*

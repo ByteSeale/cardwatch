@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +21,10 @@
         </a>
 
         <nav class="site-nav" aria-label="Main">
+          <button type="button" class="theme-toggle" id="theme-toggle"
+                  aria-label="{{ 'Switch to light mode' if theme == 'dark' else 'Switch to dark mode' }}">
+          <span aria-hidden="true">{{ '☀' if theme == 'dark' else '☾' }}</span>
+          </button>
           {% if user %}
             <details class="user-menu">
               <summary class="user-menu-button">
