@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Search · Foilbeat{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Find a card</h1>
+  </div>
+
+  <form class="search-form" method="get" action="{{ url_for('search') }}">
+    <label>
+      Game
+      <select name="game">
+        {% for value, label in game_names.items() %}
+          <option value="{{ value }}" {% if value == game %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>
+      Card name
+      <input type="search" name="q" value="{{ query }}" placeholder="e.g. Black Lotus" minlength="2" required>
+    </label>
+
+    <button type="submit">Search</button>
+  </form>
+
+  {% if error %}
+    <p class="alert">{{ error }}</p>
+  {% elif query and not results %}
+    <div class="empty-state">
+      <p>No cards found for "{{ query }}". Check the spelling, or try fewer words.</p>
+    </div>
+  {% endif %}
+
+  {% if results %}
+    <ul class="card-grid">
+      {% for result in results %}
+        <li class="card-tile" id="result-{{ result.card_id|anchor }}">
+          {% if result.image_url %}
+            <img src="{{ result.image_url }}" alt="{{ result.name }}" loading="lazy">
+          {% else %}
+            <div class="card-placeholder">No image</div>
+          {% endif %}
+
+          <h2>{{ result.name }}</h2>
+          <p class="meta">{{ result.set_name or "Unknown set" }}</p>
+          {% if result.version %}
+            <p class="version-badge">{{ result.version }}</p>
+          {% endif %}
+          <p class="price">
+            {% if result.price_usd is not none %}
+              ${{ "%.2f"|format(result.price_usd) }}
+            {% else %}
+              No price data
+            {% endif %}
+          </p>
+          {% if result.listing_url %}
+            <a class="listing-link" href="{{ result.listing_url }}" target="_blank" rel="noopener noreferrer">
+              View listing ↗
+            </a>
+          {% endif %}
+
+          {% if result.card_id in tracked_ids %}
+            <p class="tracked">Tracking ✓</p>
+          {% else %}
+            <form method="post" action="{{ url_for('track') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="game" value="{{ game }}">
+              <input type="hidden" name="card_id" value="{{ result.card_id }}">
+              <input type="hidden" name="q" value="{{ query }}">
+              <label>
+                Alert me at ±$
+                <input type="number" name="threshold" value="1.00" min="0.01" step="0.01">
+              </label>
+              <button type="submit">Track</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Foilbeat{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="{{ url_for('home') }}">
+          <img src="{{ url_for('static', filename='logo.png') }}" alt="" width="40" height="40">
+          <span>Foilbeat</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Main">
+          {% if user %}
+            <a href="{{ url_for('watchlist') }}" {% if request.endpoint == 'watchlist' %}aria-current="page"{% endif %}>My Watchlist</a>
+            <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Search</a>
+            <span class="user">
+              {% if user.avatar %}
+                <img class="avatar" src="https://cdn.discordapp.com/avatars/{{ user.id }}/{{ user.avatar }}.png?size=64" alt="" width="28" height="28">
+              {% endif %}
+              {{ user.username }}
+            </span>
+                        <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="button-secondary">Log out</button>
+            </form>
+          {% else %}
+            <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flashes">
+          {% for category, message in messages %}
+            <li class="flash flash-{{ category }}" role="status">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <main id="main" class="container">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <nav class="footer-links" aria-label="Foilbeat elsewhere">
+          <a class="button button-small" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
+            Add the bot to Discord
+          </a>
+          {% for name, url in social_links %}
+            <a class="button button-secondary button-small" href="{{ url }}" target="_blank" rel="noopener noreferrer">
+              {{ name }}
+            </a>
+          {% endfor %}
+        </nav>
+        <p class="footer-copyright">© {{ current_year }} Foilbeat</p>
+        <p class="footer-credits">
+          Prices from Scryfall, TCGdex, YGOPRODeck and OPTCG API.
+          Not affiliated with any card game publisher.
+        </p>
+      </div>
+    </footer>
+    
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <h2 id="confirm-title">Are you sure?</h2>
+        <p id="confirm-message"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button-secondary" autofocus>Cancel</button>
+            <button value="confirm" class="danger" id="confirm-button">Remove</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </body>
+</html>

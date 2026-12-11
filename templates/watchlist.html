@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}My Watchlist · Foilbeat{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>My Watchlist</h1>
+    {% if total %}
+      <p class="meta">{{ total }} {{ "card" if total == 1 else "cards" }}</p>
+    {% endif %}
+  </div>
+
+  {% if groups %}
+    <section class="panel share-panel {% if share_url %}is-shared{% endif %}">
+      {% if share_url %}
+        <h2>Your watchlist is shared</h2>
+        <p class="meta">
+          Anyone with this link can see your cards and prices. Your alert amounts stay private.
+          {% if share_expires %}
+            Expires <time datetime="{{ share_expires.isoformat() }}">{{ share_expires.strftime("%b %d, %Y %I:%M %p") }} UTC</time>.
+          {% else %}
+            It works until you stop sharing.
+          {% endif %}
+        </p>
+        <div class="share-row">
+          <input type="text" id="share-link" class="share-link" value="{{ share_url }}" readonly
+                 aria-label="Your share link">
+          <button type="button" class="button-small" data-copy="share-link">Copy link</button>
+        </div>
+        <div class="share-actions">
+          <form method="post" action="{{ url_for('share_watchlist') }}"
+                data-confirm="Make a new link? Your current link will stop working."
+                data-confirm-button="New link">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="days" value="{{ share_days }}">
+            <button type="submit" class="button-secondary button-small">New link</button>
+          </form>
+          <form method="post" action="{{ url_for('stop_sharing') }}"
+                data-confirm="Stop sharing your watchlist? Your link will stop working."
+                data-confirm-button="Stop sharing">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="danger button-small">Stop sharing</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="share-off">
+          <div>
+            {% if share_expired %}
+              <h2>Your share link expired</h2>
+              <p class="meta">Make a new link to share your cards again.</p>
+            {% else %}
+              <h2>Share your watchlist</h2>
+              <p class="meta">Get a private link to show your cards to friends. Your alert amounts stay private.</p>
+            {% endif %}
+          </div>
+          <form class="share-form" method="post" action="{{ url_for('share_watchlist') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>
+              Link lasts
+              <select name="days">
+                {% for value, label in [("1", "1 day"), ("7", "7 days"), ("30", "30 days"), ("never", "Until I stop it")] %}
+                  <option value="{{ value }}" {% if value == share_days %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button type="submit">{% if share_expired %}Share again{% else %}Share my watchlist{% endif %}</button>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+
+    <form id="bulk-form" method="post" action="{{ url_for('untrack_bulk') }}"
+          data-confirm="Stop tracking these cards?" data-keep-scroll>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+
+    {% for game, game_cards in groups %}
+      <section class="game-section">
+        {% if groups|length > 1 %}
+          <h2 class="game-heading">
+            {{ game_names[game] }}
+            <span class="count">({{ game_cards|length }})</span>
+          </h2>
+        {% endif %}
+
+        <ul class="card-grid">
+          {% for card in game_cards %}
+            <li class="card-tile">
+              <input type="checkbox" class="select-card" name="cards" form="bulk-form"
+                     value="{{ card.game }}|{{ card.card_id }}"
+                     aria-label="Select {{ card.card_name }}{% if card.version %} ({{ card.version }}){% endif %}">
+
+              <a class="card-link" href="{{ url_for('card_detail', game=card.game, card_id=card.card_id) }}">
+                {% if card.image_url %}
+                  <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+                {% else %}
+                  <div class="card-placeholder">No image yet</div>
+                {% endif %}
+
+                <h3>{{ card.card_name }}</h3>
+                {% if card.set_name %}
+                  <p class="meta">{{ card.set_name }}</p>
+                {% endif %}
+                {% if card.version %}
+                  <p class="version-badge">{{ card.version }}</p>
+                {% endif %}
+                <p class="price">
+                  {% if card.last_price is not none %}
+                    ${{ "%.2f"|format(card.last_price) }}
+                  {% else %}
+                    No price yet
+                  {% endif %}
+                </p>
+                <p class="meta">Alert at ±${{ "%.2f"|format(card.alert_threshold) }}</p>
+              </a>
+
+              <div class="tile-actions">
+                {% if card.listing_url %}
+                  <a class="listing-link" href="{{ card.listing_url }}" target="_blank" rel="noopener noreferrer">
+                    Listing ↗
+                  </a>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('untrack') }}"
+                      data-confirm="Stop tracking {{ card.card_name }}?" data-keep-scroll>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="game" value="{{ card.game }}">
+                  <input type="hidden" name="card_id" value="{{ card.card_id }}">
+                  <button type="submit" class="danger button-small">Remove</button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+
+    <div id="bulk-bar" class="bulk-bar" hidden>
+      <span><strong id="bulk-count">0</strong> selected</span>
+      <button type="button" id="bulk-select-all" class="button-secondary button-small">Select all</button>
+      <button type="button" id="bulk-clear" class="button-secondary button-small">Clear</button>
+      <button type="submit" form="bulk-form" class="danger button-small">Remove selected</button>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>You're not tracking any cards yet.</p>
+      <a href="{{ url_for('search') }}">Search for a card to track</a>
+    </div>
+  {% endif %}
+{% endblock %}

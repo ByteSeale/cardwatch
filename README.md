@@ -1,4 +1,4 @@
-# CardWatch
+# Foilbeat
 
 A Discord bot that tracks trading card prices across four games - Magic: The Gathering, Pokemon, Yu-Gi-Oh!, and One Piece - with live autocomplete, a personal watchlist, price history, and automatic DM alerts when a tracked card's price moves.
 

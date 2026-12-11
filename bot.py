@@ -7,14 +7,7 @@ from discord.ext import commands, tasks
 from dotenv import load_dotenv
 
 import db
-from cards import(
-    search_card,
-    get_card_by_id,
-    get_mtg_printings,
-    get_pokemon_printings,
-    get_yugioh_printings,
-    get_onepiece_printings
-)
+from cards import get_card_by_id, search_card, search_printings
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -28,6 +21,11 @@ GAME_CHOICES = [
     app_commands.Choice(name="Yu-Gi-Oh!", value="yugioh"),
     app_commands.Choice(name="One Piece", value="onepiece"),
 ]
+
+
+def card_label(name, version):
+    """A card's name with its version, like "Liliana the Faultless (Foil)"."""
+    return f"{name} ({version})" if version else name
 
 async def run_blocking(func, *args, **kwargs):
     """Run a slow, blocking function in a background thread so the bot stays responsive."""
@@ -59,6 +57,15 @@ async def check_prices():
 
             new_price = card["price_usd"]
             await run_blocking(db.record_price, card_id, game, new_price)
+            await run_blocking(
+                db.update_card_details,
+                game,
+                card_id,
+                card["image_url"],
+                card["set_name"],
+                card["version"],
+                card["listing_url"],
+            )
 
             trackers = await run_blocking(db.get_trackers_for_card, game, card_id)
             for tracker in trackers:
@@ -90,24 +97,15 @@ async def card_name_autocomplete(interaction: discord.Interaction, current: str)
         return []
 
     try:
-        if game == "mtg":
-            printings = await run_blocking(get_mtg_printings, current)
-            options = [(f"{c['name']} ({c['set_name']})", c["id"]) for c in printings]
-        elif game == "pokemon":
-            printings = await run_blocking(get_pokemon_printings, current)
-            options = [(f"{c['name']} ({c['set']['name']})", c["id"]) for c in printings]
-        elif game == "yugioh":
-            printings = await run_blocking(get_yugioh_printings, current)
-            options = [(f"{c['name']} ({c['set_name']})", c["unique_id"]) for c in printings]
-        elif game == "onepiece":
-            printings = await run_blocking(get_onepiece_printings, current)
-            options = [(f"{c['card_name']} ({c['set_name']})", c["card_set_id"]) for c in printings]
-        else:
-            return []
+        results = await run_blocking(search_printings, game, current)
     except Exception:
         return []
 
-    return [app_commands.Choice(name=label[:100], value=value) for label, value in options[:25]]
+    choices = []
+    for card in results[:25]:
+        label = f"{card_label(card['name'], card['version'])} · {card['set_name'] or 'Unknown set'}"
+        choices.append(app_commands.Choice(name=label[:100], value=card["card_id"][:100]))
+    return choices
 
 
 async def watchlist_autocomplete(interaction: discord.Interaction, current: str):
@@ -194,17 +192,22 @@ async def track(
         card["card_id"],
         threshold,
         card["price_usd"],
+        image_url=card["image_url"],
+        set_name=card["set_name"],
+        version=card["version"],
+        listing_url=card["listing_url"],
     )
-    if card["price_usd"] is not None:
+    if added and card["price_usd"] is not None:
         await run_blocking(db.record_price, card["card_id"], card["game"], card["price_usd"])
 
+    label = card_label(card["name"], card["version"])
     if added:
         await interaction.followup.send(
-            f"Now tracking **{card['name']}** ({card['set_name']}). "
+            f"Now tracking **{label}** ({card['set_name']}). "
             f"I'll DM you if the price moves by ${threshold:.2f} or more."
         )
     else:
-        await interaction.followup.send(f"You're already tracking **{card['name']}**.")
+        await interaction.followup.send(f"You're already tracking **{label}**.")
 
 
 class UntrackSelect(discord.ui.Select):
