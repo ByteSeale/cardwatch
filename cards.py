@@ -5,7 +5,7 @@ from urllib.parse import quote, quote_plus
 import requests
 
 HEADERS = {
-    "User-Agent": "CardWatch/0.3 (Discord bot; github.com/ByteSeale/cardwatch)",
+    "User-Agent": "Foilbeat/0.3 (Discord bot; github.com/ByteSeale/Foilbeat)",
     "Accept": "application/json",
 }
 
@@ -50,7 +50,7 @@ def _mtg_image(card):
 
 
 def _mtg_version(card, finish):
-    """One finish of one Magic printing, in CardWatch's standard format."""
+    """One finish of one Magic printing, in Foilbeat's standard format."""
     label, price_key = MTG_FINISHES[finish]
     return {
         "card_id": f"{card['id']}|{finish}",
@@ -285,7 +285,7 @@ SEARCH = {
 
 
 def get_card_by_id(game, card_id):
-    """Fetch one exact card version by its CardWatch ID."""
+    """Fetch one exact card version by its Foilbeat ID."""
     getter = GET_CARD.get(game)
     return getter(card_id) if getter else None
 

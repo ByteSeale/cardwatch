@@ -5,24 +5,24 @@
     <div class="hero-text">
       {% if user %}
         <h1>Welcome back, {{ user.username }}!</h1>
-        <p class="hero-pitch">Your cards are being watched. Here's what's popular on CardWatch right now.</p>
+        <p class="hero-pitch">Your cards are being watched. Here's what's popular on Foilbeat right now.</p>
         <div class="hero-actions">
           <a class="button" href="{{ url_for('watchlist') }}">Go to my watchlist</a>
           <a class="button button-secondary" href="{{ url_for('search') }}">Find a card</a>
                     <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
-            Add CardWatch to Discord
+            Add Foilbeat to Discord
           </a>
         </div>
       {% else %}
         <h1>Know when your cards move.</h1>
         <p class="hero-pitch">
-          CardWatch tracks prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh! and One Piece cards,
+          Foilbeat tracks prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh! and One Piece cards,
           and alerts you on Discord when a price changes.
         </p>
         <div class="hero-actions">
           <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
                     <a class="button button-secondary" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">
-            Add CardWatch to Discord
+            Add Foilbeat to Discord
           </a>
         </div>
       {% endif %}
@@ -54,7 +54,7 @@
         <li>
           <span class="step-number">3</span>
           <h3>Get alerted</h3>
-          <p>CardWatch checks prices every 30 minutes and messages you on Discord.</p>
+          <p>Foilbeat checks prices every 30 minutes and messages you on Discord.</p>
         </li>
       </ol>
     </section>
@@ -62,7 +62,7 @@
 
   {% if popular_groups %}
     <section class="popular">
-      <h2>Most watched on CardWatch</h2>
+      <h2>Most watched on Foilbeat</h2>
 
       {% for game, game_cards in popular_groups %}
         <section class="game-section">
