@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}{{ owner }}'s watchlist · CardWatch{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>{{ owner }}'s watchlist</h1>
+    <p class="meta">{{ total }} {{ "card" if total == 1 else "cards" }}</p>
+  </div>
+
+  {% if groups %}
+    {% for game, game_cards in groups %}
+      <section class="game-section">
+        {% if groups|length > 1 %}
+          <h2 class="game-heading">
+            {{ game_names[game] }}
+            <span class="count">({{ game_cards|length }})</span>
+          </h2>
+        {% endif %}
+
+        <ul class="card-grid">
+          {% for card in game_cards %}
+            <li class="card-tile">
+              {% if card.image_url %}
+                <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+              {% else %}
+                <div class="card-placeholder">No image yet</div>
+              {% endif %}
+
+              <h3>{{ card.card_name }}</h3>
+              {% if card.set_name %}
+                <p class="meta">{{ card.set_name }}</p>
+              {% endif %}
+              {% if card.version %}
+                <p class="version-badge">{{ card.version }}</p>
+              {% endif %}
+              <p class="price">
+                {% if card.last_price is not none %}
+                  ${{ "%.2f"|format(card.last_price) }}
+                {% else %}
+                  No price yet
+                {% endif %}
+              </p>
+
+              {% if card.listing_url %}
+                <div class="tile-actions">
+                  <a class="listing-link" href="{{ card.listing_url }}" target="_blank" rel="noopener noreferrer">
+                    View listing ↗
+                  </a>
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">
+      <p>{{ owner }} isn't tracking any cards right now.</p>
+    </div>
+  {% endif %}
+
+  {% if not user %}
+    <section class="final-cta shared-cta">
+      <h2>Start your own watchlist</h2>
+      <p>Track card prices and get alerts on Discord. It's free.</p>
+      <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
+    </section>
+  {% endif %}
+{% endblock %}

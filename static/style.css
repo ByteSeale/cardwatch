@@ -1005,3 +1005,95 @@ select:focus {
     animation: none;
   }
 }
+
+/* ===== Share your watchlist ===== */
+.share-panel {
+  margin-bottom: 2rem;
+}
+
+.share-panel h2 {
+  margin: 0 0 0.25rem;
+}
+
+.share-panel .meta {
+  margin: 0;
+}
+
+.share-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.share-row {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.share-link {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.8rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.share-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.share-actions form {
+  margin: 0;
+}
+
+.shared-cta {
+  margin-top: 3rem;
+}
+
+.share-panel.is-shared {
+  background: linear-gradient(135deg, #fffaf0 0%, var(--surface) 60%);
+  border-color: #f1d98c;
+}
+
+.share-panel.is-shared h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.share-panel.is-shared h2::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--price-down);
+  box-shadow: 0 0 0 0 rgba(48, 164, 108, 0.5);
+  animation: live-pulse 2s ease-out infinite;
+}
+
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(48, 164, 108, 0.5); }
+  70% { box-shadow: 0 0 0 8px rgba(48, 164, 108, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(48, 164, 108, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-panel.is-shared h2::before {
+    animation: none;
+  }
+}
+
+.share-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

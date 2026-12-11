@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from functools import wraps
 import os
 import re
@@ -77,12 +78,36 @@ def group_by_game(cards):
 @app.route("/watchlist")
 @login_required
 def watchlist():
-    cards = db.get_watchlist(session["user"]["id"])
+    user_id = session["user"]["id"]
+    cards = db.get_watchlist(user_id)
+    share = db.get_share(user_id)
+
+    share_url = None
+    share_expires = None
+    share_expired = False
+    share_days = "7"
+    if share:
+        share_expires = share["expires_at"]
+        if share_expires and share_expires <= datetime.now(timezone.utc):
+            share_expired = True
+        else:
+            share_url = url_for("shared_watchlist", token=share["token"], _external=True)
+
+        if share_expires:
+            seconds = (share_expires - share["created_at"]).total_seconds()
+            share_days = str(round(seconds / 86400))
+        else:
+            share_days = "never"
+
     return render_template(
         "watchlist.html",
         groups=group_by_game(cards),
         total=len(cards),
         game_names=GAME_NAMES,
+        share_url=share_url,
+        share_expires=share_expires,
+        share_expired=share_expired,
+        share_days=share_days,
     )
 
 
@@ -259,6 +284,46 @@ def untrack_bulk():
     else:
         flash("No cards were selected.", "error")
     return redirect(url_for("watchlist"))
+
+
+SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
+
+
+@app.route("/share", methods=["POST"])
+@login_required
+def share_watchlist():
+    user = session["user"]
+    choice = request.form.get("days", "7")
+    if choice not in SHARE_LENGTHS:
+        abort(400)
+
+    db.start_sharing(user["id"], user["username"], secrets.token_urlsafe(16), SHARE_LENGTHS[choice])
+    flash("✓ Your share link is ready. Anyone with it can see your watchlist.", "success")
+    return redirect(url_for("watchlist"))
+
+
+@app.route("/share/stop", methods=["POST"])
+@login_required
+def stop_sharing():
+    db.stop_sharing(session["user"]["id"])
+    flash("Sharing is off. Your old link no longer works.", "info")
+    return redirect(url_for("watchlist"))
+
+
+@app.route("/share/<token>")
+def shared_watchlist(token):
+    share = db.get_share_by_token(token)
+    if not share:
+        abort(404)
+
+    cards = db.get_watchlist(share["user_id"])
+    return render_template(
+        "shared.html",
+        owner=share["username"],
+        groups=group_by_game(cards),
+        total=len(cards),
+        game_names=GAME_NAMES,
+    )
 
 
 @app.route("/login")

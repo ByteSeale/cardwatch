@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 from psycopg.rows import dict_row
@@ -42,10 +43,19 @@ def init_db():
             CREATE INDEX IF NOT EXISTS price_history_card_idx
             ON price_history (game, card_id, recorded_at DESC)
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS watchlist_shares (
+                user_id TEXT PRIMARY KEY,
+                username TEXT NOT NULL,
+                token TEXT NOT NULL UNIQUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS set_name TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS version TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS listing_url TEXT")
+        conn.execute("ALTER TABLE watchlist_shares ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ")
 
 
 def track_card(user_id, game, card_name, card_id, alert_threshold=1.0, last_price=None,
@@ -217,6 +227,56 @@ def get_most_watched(per_game=3):
             """,
             (per_game,),
         ).fetchall()
+
+
+def get_share(user_id):
+    """A user's share link details, or None if they aren't sharing."""
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM watchlist_shares WHERE user_id = %s",
+            (str(user_id),),
+        ).fetchone()
+
+
+def start_sharing(user_id, username, token, days=None):
+    """Turn sharing on with a new link. Any old link stops working.
+    days=None means the link lasts until the user stops sharing."""
+    expires_at = datetime.now(timezone.utc) + timedelta(days=days) if days else None
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO watchlist_shares (user_id, username, token, expires_at)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (user_id) DO UPDATE
+            SET username = EXCLUDED.username,
+                token = EXCLUDED.token,
+                expires_at = EXCLUDED.expires_at,
+                created_at = now()
+            """,
+            (str(user_id), username, token, expires_at),
+        )
+
+
+def stop_sharing(user_id):
+    """Turn sharing off. The link stops working right away."""
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM watchlist_shares WHERE user_id = %s",
+            (str(user_id),),
+        )
+
+
+def get_share_by_token(token):
+    """Find who a share link belongs to, or None if the link isn't valid or has expired."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM watchlist_shares
+            WHERE token = %s
+            AND (expires_at IS NULL OR expires_at > now())
+            """,
+            (token,),
+        ).fetchone()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 // Our own confirm pop-up. Any form with a data-confirm="..." message uses it.
+// An optional data-confirm-button="..." changes the red button's label.
 const dialog = document.getElementById("confirm-dialog");
 const dialogMessage = document.getElementById("confirm-message");
+const confirmButton = document.getElementById("confirm-button");
 let pendingForm = null;
 
 document.addEventListener("submit", (event) => {
@@ -13,6 +15,7 @@ document.addEventListener("submit", (event) => {
   event.preventDefault();
   pendingForm = form;
   dialogMessage.textContent = message;
+  confirmButton.textContent = form.dataset.confirmButton || "Remove";
   dialog.returnValue = "";
   dialog.showModal();
 });
@@ -26,6 +29,23 @@ if (dialog) {
     pendingForm = null;
   });
 }
+
+
+// Copy buttons: data-copy="some-id" copies the text from the element with that id.
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const field = document.getElementById(button.dataset.copy);
+    const original = button.textContent;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      button.textContent = "Copied ✓";
+    } catch {
+      field.select();
+      button.textContent = "Press Ctrl+C";
+    }
+    setTimeout(() => { button.textContent = original; }, 2000);
+  });
+});
 
 
 // Bulk remove on the watchlist
@@ -50,13 +70,15 @@ if (bulkBar) {
     updateBulkBar();
   });
 
-    document.getElementById("bulk-select-all").addEventListener("click", () => {
-    checkboxes.forEach((box) => { box.checked = true; });
-    updateBulkBar();
-  });
-
   document.getElementById("bulk-clear").addEventListener("click", () => {
     checkboxes.forEach((box) => { box.checked = false; });
     updateBulkBar();
   });
 }
+
+// Show every <time datetime="..."> in the visitor's own time zone.
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+document.querySelectorAll("time[datetime]").forEach((el) => {
+  el.textContent = timeFormat.format(new Date(el.dateTime));
+});
+

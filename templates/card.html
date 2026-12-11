@@ -92,10 +92,4 @@
     {% endif %}
   </section>
 
-  <script>
-    const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-    document.querySelectorAll("time[datetime]").forEach((el) => {
-      el.textContent = timeFormat.format(new Date(el.dateTime));
-    });
-  </script>
 {% endblock %}

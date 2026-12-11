@@ -11,6 +11,64 @@
   </div>
 
   {% if groups %}
+    <section class="panel share-panel {% if share_url %}is-shared{% endif %}">
+      {% if share_url %}
+        <h2>Your watchlist is shared</h2>
+        <p class="meta">
+          Anyone with this link can see your cards and prices. Your alert amounts stay private.
+          {% if share_expires %}
+            Expires <time datetime="{{ share_expires.isoformat() }}">{{ share_expires.strftime("%b %d, %Y %I:%M %p") }} UTC</time>.
+          {% else %}
+            It works until you stop sharing.
+          {% endif %}
+        </p>
+        <div class="share-row">
+          <input type="text" id="share-link" class="share-link" value="{{ share_url }}" readonly
+                 aria-label="Your share link">
+          <button type="button" class="button-small" data-copy="share-link">Copy link</button>
+        </div>
+        <div class="share-actions">
+          <form method="post" action="{{ url_for('share_watchlist') }}"
+                data-confirm="Make a new link? Your current link will stop working."
+                data-confirm-button="New link">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="days" value="{{ share_days }}">
+            <button type="submit" class="button-secondary button-small">New link</button>
+          </form>
+          <form method="post" action="{{ url_for('stop_sharing') }}"
+                data-confirm="Stop sharing your watchlist? Your link will stop working."
+                data-confirm-button="Stop sharing">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="danger button-small">Stop sharing</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="share-off">
+          <div>
+            {% if share_expired %}
+              <h2>Your share link expired</h2>
+              <p class="meta">Make a new link to share your cards again.</p>
+            {% else %}
+              <h2>Share your watchlist</h2>
+              <p class="meta">Get a private link to show your cards to friends. Your alert amounts stay private.</p>
+            {% endif %}
+          </div>
+          <form class="share-form" method="post" action="{{ url_for('share_watchlist') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>
+              Link lasts
+              <select name="days">
+                {% for value, label in [("1", "1 day"), ("7", "7 days"), ("30", "30 days"), ("never", "Until I stop it")] %}
+                  <option value="{{ value }}" {% if value == share_days %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button type="submit">{% if share_expired %}Share again{% else %}Share my watchlist{% endif %}</button>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+
     <form id="bulk-form" method="post" action="{{ url_for('untrack_bulk') }}" data-confirm="Stop tracking these cards?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>
