@@ -124,3 +124,22 @@ if (userMenu) {
   });
 }
 
+
+
+// Dark / light mode toggle. The choice is saved in a cookie so the server
+// can send the right theme next time, with no flash of the wrong colors.
+const themeToggle = document.getElementById("theme-toggle");
+
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `theme=${next}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+
+    themeToggle.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
+    themeToggle.querySelector("span").textContent = next === "dark" ? "☀" : "☾";
+  });
+}

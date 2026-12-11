@@ -94,6 +94,11 @@ def login_required(view):
         return view(*args, **kwargs)
     return wrapped
 
+def current_theme():
+    """The visitor's chosen color theme. Foilbeat starts in dark mode."""
+    theme = request.cookies.get("theme")
+    return theme if theme in ("dark", "light") else "dark"
+
 
 @app.context_processor
 def inject_globals():
@@ -104,6 +109,7 @@ def inject_globals():
         "social_links": SOCIAL_LINKS,
         "current_year": datetime.now(timezone.utc).year,
         "asset_version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:8],
+        "theme": current_theme(),
     }
 
 
