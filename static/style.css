@@ -1399,3 +1399,65 @@ select:focus {
   color: #c62f35;
   transform: none;
 }
+
+/* ===== Footer legal links ===== */
+.footer-legal {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.footer-legal a {
+  color: var(--text-muted);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.footer-legal a:hover {
+  color: var(--gold-ink);
+  text-decoration: underline;
+}
+
+/* ===== Privacy and Terms pages ===== */
+.legal {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.legal h1 {
+  margin: 0 0 0.25rem;
+}
+
+.legal-updated {
+  margin: 0 0 1.5rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.legal h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.legal p,
+.legal li {
+  color: #3a3c42;
+}
+
+.legal ul {
+  padding-left: 1.25rem;
+}
+
+.legal li {
+  margin-bottom: 0.4rem;
+}
+
+@media (max-width: 600px) {
+  .legal {
+    padding: 1.25rem;
+  }
+}
