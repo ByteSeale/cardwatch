@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <section class="hero {% if hero_cards %}hero-with-fan{% endif %}">
+  <section class="hero {% if hero_cards or not user %}hero-with-fan{% endif %}">
     <div class="hero-text">
       {% if user %}
         <h1>Welcome back, {{ user.username }}!</h1>
@@ -55,7 +55,7 @@
       {% endif %}
     </div>
 
-    {% if hero_cards %}
+      {% if hero_cards %}
       <div class="hero-fan" aria-hidden="true">
         {% for card in hero_cards %}
           <img class="fan-card" src="{{ card.image_url }}" alt="">
@@ -63,6 +63,22 @@
       </div>
     {% endif %}
   </section>
+
+    {% if not user %}
+    <figure class="discord-toast" aria-label="Example of a Foilbeat price alert in Discord">
+      <img class="discord-toast-avatar" src="{{ url_for('static', filename='logo.png') }}" alt="">
+      <div class="discord-toast-body">
+        <p class="discord-toast-meta">
+          <span class="discord-toast-name">Foilbeat</span>
+          <span class="discord-toast-tag">APP</span>
+          <span class="discord-toast-time">now</span>
+        </p>
+        <p class="discord-toast-text">
+          <strong>Gengar</strong> moved down: $60.93 -&gt; $58.82 (threshold: $1.00)
+        </p>
+      </div>
+    </figure>
+  {% endif %}
 
   {% if not user %}
     <section class="how-it-works">
@@ -87,7 +103,7 @@
     </section>
   {% endif %}
 
-  {% if popular_groups %}
+  {% if mover_groups %}
     <section class="movers">
       <h2>Biggest movers today</h2>
           <p class="section-intro">Updated daily at 6 a.m. ET</p>
