@@ -452,7 +452,8 @@ def get_market_movers(per_game=3, min_price=1.0):
             """,
             (min_price, per_game),
         ).fetchall()
-    
+
+
 def save_daily_prices(game, cards, price_date, min_price=1.0):
     """Save one day's prices for many cards at once.
     Running it twice on the same day updates the prices instead of making duplicates."""
@@ -463,15 +464,6 @@ def save_daily_prices(game, cards, price_date, min_price=1.0):
         if c["price_usd"] is not None and c["price_usd"] >= min_price
         ]
 
-def delete_old_daily_prices(keep_days=3):
-    """Remove daily prices older than keep_days, so the table stays small."""
-    with get_connection() as conn:
-        cur = conn.execute(
-            "DELETE FROM daily_prices WHERE price_date <= CURRENT_DATE - %s",
-            (keep_days,),
-        )
-        return cur.rowcount
-    
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.executemany(
@@ -492,6 +484,17 @@ def delete_old_daily_prices(keep_days=3):
             )
     return len(rows)
 
+
+def delete_old_daily_prices(keep_days=3):
+    """Remove daily prices older than keep_days, so the table stays small."""
+    with get_connection() as conn:
+        cur = conn.execute(
+            "DELETE FROM daily_prices WHERE price_date <= CURRENT_DATE - %s",
+            (keep_days,),
+        )
+        return cur.rowcount
+
+
 def has_daily_prices(price_date):
     """True if any market prices are saved for that day."""
     with get_connection() as conn:
@@ -500,6 +503,7 @@ def has_daily_prices(price_date):
             (price_date,),
         ).fetchone()
         return row["found"]
+
 
 def delete_user_data(user_id):
     """Remove everything Foilbeat stores about one person: their watchlist and share link."""

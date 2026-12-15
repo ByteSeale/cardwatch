@@ -20,6 +20,7 @@ YGO_URL = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
 SEARCH_CACHE_SECONDS = 600
 _search_cache = {}
 _card_cache = {}
+OPTCG_URL = "https://optcgapi.com/api/sets"
 OPTCG_ALL_URL = "https://optcgapi.com/api/allSetCards/"
 
 
