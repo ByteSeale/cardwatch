@@ -1,5 +1,6 @@
 import os
 import asyncio
+import datetime
 
 import discord
 from discord import app_commands
@@ -7,13 +8,15 @@ from discord.ext import commands, tasks
 from dotenv import load_dotenv
 
 import db
-from cards import get_card_by_id, search_card, search_printings
+from cards import fetch_all_mtg_prices,get_card_by_id, search_card, search_printings
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 
 intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
+# The daily market price job runs at 08:00 UTC, which is 3 a.m. Eastern.
+DAILY_RUN_TIME = datetime.time(hour=11, minute=0, tzinfo=datetime.timezone.utc)
 
 GAME_CHOICES = [
     app_commands.Choice(name="Magic: The Gathering", value="mtg"),
@@ -38,6 +41,8 @@ async def on_ready():
     await bot.tree.sync()
     if not check_prices.is_running():
         check_prices.start()
+    if not save_daily_market_prices.is_running():
+        save_daily_market_prices.start()
     print(f"Logged in as {bot.user} (ID: {bot.user.id})")
 
 
@@ -89,6 +94,17 @@ async def check_prices():
             print(f"Price check failed for {game} {card_id}: {err}")
 
         await asyncio.sleep(1)
+
+@tasks.loop(time=DAILY_RUN_TIME)
+async def save_daily_market_prices():
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+
+    try:
+        mtg_cards = await run_blocking(fetch_all_mtg_prices)
+        saved = await run_blocking(db.save_daily_prices, "mtg", mtg_cards, today)
+        print(f"Daily prices: saved {saved} mtg cards for {today}")
+    except Exception as err:
+        print(f"Daily prices failed for mtg: {err}")
 
 
 async def card_name_autocomplete(interaction: discord.Interaction, current: str):

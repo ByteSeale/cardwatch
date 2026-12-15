@@ -88,15 +88,17 @@
   {% endif %}
 
   {% if popular_groups %}
-    <section class="popular">
-      <h2>Most watched on Foilbeat</h2>
+    <section class="movers">
+      <h2>Biggest movers today</h2>
+      <p class="section-intro">The cards whose prices changed the most in the last 24 hours.</p>
 
-      {% for game, game_cards in popular_groups %}
+      {% for game, game_cards in mover_groups %}
         <section class="game-section">
           <h3 class="game-heading">{{ game_names[game] }}</h3>
 
           <ul class="card-grid">
             {% for card in game_cards %}
+              {% set up = card.change > 0 %}
               <li class="card-tile">
                 {% if card.image_url %}
                   <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
@@ -104,22 +106,25 @@
                   <div class="card-placeholder">No image yet</div>
                 {% endif %}
 
-                <h4>{{ card.card_name }}</h4>
+                <h4>
+                  {% if card.listing_url %}
+                    <a href="{{ card.listing_url }}" target="_blank" rel="noopener noreferrer">{{ card.card_name }}</a>
+                  {% else %}
+                    {{ card.card_name }}
+                  {% endif %}
+                </h4>
                 {% if card.set_name %}
                   <p class="meta">{{ card.set_name }}</p>
                 {% endif %}
                 {% if card.version %}
                   <p class="version-badge">{{ card.version }}</p>
                 {% endif %}
-                <p class="price">
-                  {% if card.last_price is not none %}
-                    ${{ "%.2f"|format(card.last_price) }}
-                  {% else %}
-                    No price yet
-                  {% endif %}
-                </p>
-                <p class="watchers">
-                  {{ card.watchers }} {{ "watcher" if card.watchers == 1 else "watchers" }}
+
+                <p class="price">${{ "%.2f"|format(card.now_price) }}</p>
+                <p class="mover-change {{ 'price-up' if up else 'price-down' }}">
+                  {{ "▲" if up else "▼" }}
+                  {{ "+" if up else "−" }}${{ "%.2f"|format(card.change|abs) }}
+                  ({{ "+" if up else "−" }}{{ "%.1f"|format(card.change_pct|abs) }}%)
                 </p>
               </li>
             {% endfor %}

@@ -185,6 +185,7 @@ def price_changes(rows):
 @app.route("/")
 def home():
     popular = db.get_most_watched()
+    movers = db.get_biggest_movers()  # NEW
     hero_cards = sorted(
         (c for c in popular if c["image_url"]),
         key=lambda c: (c["watchers"], c["last_price"] or 0),
@@ -204,6 +205,7 @@ def home():
     return render_template(
         "home.html",
         popular_groups=group_by_game(popular),
+        mover_groups=group_by_game(movers),  # NEW
         hero_cards=hero_cards,
         game_names=GAME_NAMES,
         stats=stats,

@@ -1,4 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
+import gzip
+import json
+import tempfile
 import time
 from urllib.parse import quote, quote_plus
 
@@ -97,6 +100,30 @@ def search_mtg(query):
     printings = response.json().get("data", [])[:25]
     return [version for card in printings for version in _mtg_versions(card)]
 
+def fetch_all_mtg_prices(min_price=1.0):
+    """Every Magic card version worth at least min_price, from Scryfall's daily bulk file."""
+    info = requests.get(f"{SCRYFALL_URL}/bulk-data/default_cards", headers=HEADERS, timeout=15)
+    info.raise_for_status()
+    download_uri = info.json()["jsonl_download_uri"]
+
+    versions = []
+    with tempfile.TemporaryFile() as file:
+        with requests.get(download_uri, headers=HEADERS, stream=True, timeout=60) as response:
+            response.raise_for_status()
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                file.write(chunk)
+
+        file.seek(0)
+        with gzip.open(file, "rt", encoding="utf-8") as lines:
+            for line in lines:
+                if not line.strip():
+                    continue
+                card = json.loads(line)
+                for version in _mtg_versions(card):
+                    if version["price_usd"] is not None and version["price_usd"] >= min_price:
+                        versions.append(version)
+
+    return versions
 
 # ----- Pokémon (TCGdex) -----
 
