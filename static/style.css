@@ -10,7 +10,7 @@
   --gold-ink: #8a5a00;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(31, 32, 36, 0.06), 0 4px 16px rgba(31, 32, 36, 0.06);
-  --font: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Libre Baskerville", Georgia, "Times New Roman", serif;
 
   /* Price colors: swap these two values to flip red and green */
   --price-up: #e5484d;
@@ -674,7 +674,7 @@ select:focus {
 .hero {
   position: relative;
   overflow: hidden;
-  margin-bottom: 3rem;
+  margin-bottom: 0;
   padding: 3.5rem 2rem;
   text-align: center;
   background:
@@ -883,53 +883,101 @@ select:focus {
   color: #c9cbd1;
 }
 
-/* Most watched: two games per row, each in its own panel */
-.popular {
+/* Biggest movers: two games per row, each in its own panel */
+.movers {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1.25rem;
-}
-
-.popular > h2 {
-  grid-column: 1 / -1;
-  margin-bottom: 0;
-}
-
-.popular .game-section {
-  margin-top: 0;
-  padding: 1.25rem;
+  padding: 1.5rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
-.popular .game-heading {
+/* Home page: the same space between every section */
+.how-it-works,
+.movers,
+.final-cta {
+  margin-top: 3rem;
+}
+
+.movers > h2,
+.movers > .section-intro {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.movers .game-section {
+  margin-top: 0;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.movers .game-heading {
   font-size: 1.1rem;
 }
 
-.popular .card-grid {
+.movers .card-grid {
   grid-template-columns: repeat(3, 1fr);
   gap: 0.75rem;
 }
 
-.popular .card-tile {
+.movers .card-tile {
   padding: 0.5rem;
-  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.popular .card-tile h4 {
+.movers .card-tile:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .movers .card-tile {
+    transition: none;
+  }
+
+  .movers .card-tile:hover {
+    transform: none;
+  }
+}
+
+.movers .card-tile h4 {
   font-size: 0.9rem;
 }
 
-.popular .price {
+.movers .price {
   font-size: 1rem;
 }
 
 @media (max-width: 900px) {
-  .popular {
+  .movers {
     grid-template-columns: 1fr;
   }
+}
+
+.movers .section-intro {
+  margin-top: -1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+  opacity: 0.75;
+}
+
+.mover-change {
+  align-self: flex-start;
+  margin: 0.25rem 0 0;
+  padding: 0.15rem 0.6rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
 }
 
 /* ===== Versions and listing links ===== */
