@@ -8,7 +8,10 @@ from discord.ext import commands, tasks
 from dotenv import load_dotenv
 
 import db
-from cards import fetch_all_mtg_prices,get_card_by_id, search_card, search_printings
+from cards import (
+    fetch_all_mtg_prices, fetch_all_onepiece_prices, fetch_all_pokemon_prices,
+    fetch_all_yugioh_prices, get_card_by_id, search_card, search_printings,
+)
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -43,6 +46,10 @@ async def on_ready():
         check_prices.start()
     if not save_daily_market_prices.is_running():
         save_daily_market_prices.start()
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+    if not await run_blocking(db.has_daily_prices, today):
+        print("Daily prices: nothing saved for today yet, running the job now")
+        asyncio.create_task(save_daily_market_prices())    
     print(f"Logged in as {bot.user} (ID: {bot.user.id})")
 
 
@@ -95,16 +102,31 @@ async def check_prices():
 
         await asyncio.sleep(1)
 
+DAILY_FETCHERS = {
+    "mtg": fetch_all_mtg_prices,
+    "pokemon": fetch_all_pokemon_prices,
+    "yugioh": fetch_all_yugioh_prices,
+    "onepiece": fetch_all_onepiece_prices,
+}
+
+
 @tasks.loop(time=DAILY_RUN_TIME)
 async def save_daily_market_prices():
     today = datetime.datetime.now(datetime.timezone.utc).date()
 
+    for game, fetch in DAILY_FETCHERS.items():
+        try:
+            game_cards = await run_blocking(fetch)
+            saved = await run_blocking(db.save_daily_prices, game, game_cards, today)
+            print(f"Daily prices: saved {saved} {game} cards for {today}")
+        except Exception as err:
+            print(f"Daily prices failed for {game}: {err}")
+            
     try:
-        mtg_cards = await run_blocking(fetch_all_mtg_prices)
-        saved = await run_blocking(db.save_daily_prices, "mtg", mtg_cards, today)
-        print(f"Daily prices: saved {saved} mtg cards for {today}")
+        removed = await run_blocking(db.delete_old_daily_prices)
+        print(f"Daily prices: removed {removed} old rows")
     except Exception as err:
-        print(f"Daily prices failed for mtg: {err}")
+        print(f"Daily prices clean-up failed: {err}")
 
 
 async def card_name_autocomplete(interaction: discord.Interaction, current: str):

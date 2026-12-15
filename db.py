@@ -351,7 +351,7 @@ def get_biggest_movers(per_game=3, hours=24, min_price=1.0):
                     game, card_id, price_usd AS now_price
                 FROM price_history
                 WHERE price_usd > 0
-                  AND recorded_at >= now() - interval '2 hours'
+                AND recorded_at >= now() - interval '2 hours'
                 ORDER BY game, card_id, recorded_at DESC
             ),
             earlier AS (
@@ -359,7 +359,7 @@ def get_biggest_movers(per_game=3, hours=24, min_price=1.0):
                     game, card_id, price_usd AS old_price
                 FROM price_history
                 WHERE price_usd > 0
-                  AND recorded_at <= now() - make_interval(hours => %s)
+                AND recorded_at <= now() - make_interval(hours => %s)
                 ORDER BY game, card_id, recorded_at DESC
             ),
             details AS (
@@ -404,6 +404,54 @@ def get_biggest_movers(per_game=3, hours=24, min_price=1.0):
             (hours, min_price, per_game),
         ).fetchall()
 
+def get_market_movers(per_game=3, min_price=1.0):
+    """The cards whose prices moved the most (by percent) between the two newest days
+    in daily_prices, top few per game. Empty until there are two days to compare."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            WITH days AS (
+                SELECT DISTINCT price_date FROM daily_prices
+                ORDER BY price_date DESC
+                LIMIT 2
+            ),
+            latest_day AS (
+                SELECT * FROM daily_prices
+                WHERE price_date = (SELECT MAX(price_date) FROM days)
+            ),
+            previous_day AS (
+                SELECT game, card_id, price_usd AS old_price FROM daily_prices
+                WHERE price_date = (SELECT MIN(price_date) FROM days)
+            ),
+            moves AS (
+                SELECT
+                    l.game,
+                    l.card_id,
+                    l.card_name,
+                    l.set_name,
+                    l.version,
+                    l.image_url,
+                    l.listing_url,
+                    l.price_usd AS now_price,
+                    p.old_price,
+                    l.price_usd - p.old_price AS change,
+                    (l.price_usd - p.old_price) / p.old_price * 100 AS change_pct,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY l.game
+                        ORDER BY abs((l.price_usd - p.old_price) / p.old_price) DESC
+                    ) AS rank
+                FROM latest_day AS l
+                JOIN previous_day AS p
+                  ON p.game = l.game AND p.card_id = l.card_id
+                WHERE l.price_usd <> p.old_price
+                  AND l.price_usd >= %s
+            )
+            SELECT * FROM moves
+            WHERE rank <= %s
+            ORDER BY game, rank
+            """,
+            (min_price, per_game),
+        ).fetchall()
     
 def save_daily_prices(game, cards, price_date, min_price=1.0):
     """Save one day's prices for many cards at once.
@@ -415,6 +463,15 @@ def save_daily_prices(game, cards, price_date, min_price=1.0):
         if c["price_usd"] is not None and c["price_usd"] >= min_price
         ]
 
+def delete_old_daily_prices(keep_days=3):
+    """Remove daily prices older than keep_days, so the table stays small."""
+    with get_connection() as conn:
+        cur = conn.execute(
+            "DELETE FROM daily_prices WHERE price_date <= CURRENT_DATE - %s",
+            (keep_days,),
+        )
+        return cur.rowcount
+    
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.executemany(
@@ -434,8 +491,15 @@ def save_daily_prices(game, cards, price_date, min_price=1.0):
                 rows,
             )
     return len(rows)
-# ---------- END NEW ----------
 
+def has_daily_prices(price_date):
+    """True if any market prices are saved for that day."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM daily_prices WHERE price_date = %s) AS found",
+            (price_date,),
+        ).fetchone()
+        return row["found"]
 
 def delete_user_data(user_id):
     """Remove everything Foilbeat stores about one person: their watchlist and share link."""

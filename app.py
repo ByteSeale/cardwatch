@@ -185,7 +185,7 @@ def price_changes(rows):
 @app.route("/")
 def home():
     popular = db.get_most_watched()
-    movers = db.get_biggest_movers()  # NEW
+    movers = db.get_market_movers() or db.get_biggest_movers() # NEW
     hero_cards = sorted(
         (c for c in popular if c["image_url"]),
         key=lambda c: (c["watchers"], c["last_price"] or 0),

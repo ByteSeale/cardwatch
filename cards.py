@@ -14,12 +14,13 @@ HEADERS = {
 
 SCRYFALL_URL = "https://api.scryfall.com"
 TCGDEX_URL = "https://api.tcgdex.net/v2/en/cards"
+TCGDEX_SETS_URL = "https://api.tcgdex.net/v2/en/sets"
 YGO_URL = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
 
 SEARCH_CACHE_SECONDS = 600
 _search_cache = {}
 _card_cache = {}
-OPTCG_URL = "https://optcgapi.com/api/sets"
+OPTCG_ALL_URL = "https://optcgapi.com/api/allSetCards/"
 
 
 def _to_float(value):
@@ -167,6 +168,12 @@ def _fetch_pokemon(tcgdex_id):
     response = requests.get(f"{TCGDEX_URL}/{quote(tcgdex_id, safe='')}", headers=HEADERS, timeout=15)
     return response.json() if response.status_code == 200 else None
 
+def _fetch_pokemon_quietly(tcgdex_id):
+    """Like _fetch_pokemon, but returns None instead of crashing if one request fails."""
+    try:
+        return _fetch_pokemon(tcgdex_id)
+    except requests.RequestException:
+        return None
 
 def get_pokemon_card(card_id):
     """One Pokémon card version. Old IDs with no version use the first price found."""
@@ -193,6 +200,33 @@ def search_pokemon(query, limit=24):
         cards = pool.map(_fetch_pokemon, ids)
     return [version for card in cards if card for version in _pokemon_versions(card)]
 
+def fetch_all_pokemon_prices(min_price=1.0, newest_sets=10):
+    """Every Pokémon card version worth at least min_price, from TCGdex's newest sets."""
+    sets_response = requests.get(TCGDEX_SETS_URL, headers=HEADERS, timeout=30)
+    sets_response.raise_for_status()
+    newest = sets_response.json()[-newest_sets:]
+
+    card_ids = []
+    for card_set in newest:
+        response = requests.get(
+            f"{TCGDEX_SETS_URL}/{quote(card_set['id'], safe='')}", headers=HEADERS, timeout=30
+        )
+        if response.status_code != 200:
+            continue
+        card_ids += [c["id"] for c in response.json().get("cards", [])]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        full_cards = list(pool.map(_fetch_pokemon_quietly, card_ids))
+
+    versions = []
+    for card in full_cards:
+        if not card:
+            continue
+        for version in _pokemon_versions(card):
+            if version["price_usd"] is not None and version["price_usd"] >= min_price:
+                versions.append(version)
+
+    return versions
 
 # ----- Yu-Gi-Oh! (YGOPRODeck) -----
 
@@ -240,6 +274,19 @@ def search_yugioh(query):
     response.raise_for_status()
     cards = response.json().get("data", [])[:10]
     return [version for card in cards for version in _yugioh_versions(card)][:48]
+
+def fetch_all_yugioh_prices(min_price=1.0):
+    """Every Yu-Gi-Oh! printing worth at least min_price, from YGOPRODeck's full card list."""
+    response = requests.get(YGO_URL, headers=HEADERS, timeout=60)
+    response.raise_for_status()
+
+    versions = []
+    for card in response.json().get("data", []):
+        for version in _yugioh_versions(card):
+            if version["price_usd"] is not None and version["price_usd"] >= min_price:
+                versions.append(version)
+
+    return versions
 
 
 # ----- One Piece (OPTCG API) -----
@@ -293,6 +340,21 @@ def search_onepiece(query):
         return []
     return [_onepiece_version(card) for card in data[:48]]
 
+def fetch_all_onepiece_prices(min_price=1.0):
+    """Every One Piece card art worth at least min_price, from the OPTCG API's full set list."""
+    response = requests.get(OPTCG_ALL_URL, headers=HEADERS, timeout=60)
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, list):
+        return []
+
+    versions = []
+    for card in data:
+        version = _onepiece_version(card)
+        if version["price_usd"] is not None and version["price_usd"] >= min_price:
+            versions.append(version)
+
+    return versions
 
 # ----- One entry point for every game -----
 
