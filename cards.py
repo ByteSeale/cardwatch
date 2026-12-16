@@ -18,7 +18,6 @@ HEADERS = {
 SCRYFALL_URL = "https://api.scryfall.com"
 TCGDEX_URL = "https://api.tcgdex.net/v2/en/cards"
 TCGDEX_SETS_URL = "https://api.tcgdex.net/v2/en/sets"
-YGO_URL = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
 
 SEARCH_CACHE_SECONDS = 600
 _search_cache = {}
@@ -236,78 +235,22 @@ def fetch_all_pokemon_prices(min_price=1.0, newest_sets=10):
 
     return versions
 
-# ----- Yu-Gi-Oh! (YGOPRODeck) -----
 
-def _yugioh_versions(card):
-    """Every set printing and rarity of one Yu-Gi-Oh! card."""
-    image = card["card_images"][0]["image_url"] if card.get("card_images") else None
-    return [
-        {
-            "card_id": f"{card['id']}|{printing['set_code']}|{printing['set_rarity']}",
-            "name": card["name"],
-            "game": "yugioh",
-            "set_name": printing.get("set_name"),
-            "version": printing.get("set_rarity"),
-            "price_usd": _to_float(printing.get("set_price")) or None,
-            "image_url": image,
-            "listing_url": card.get("ygoprodeck_url"),
-        }
-        for printing in card.get("card_sets", [])
-    ]
+# ----- Any game from TCGplayer, through TCGCSV -----
 
 
-def get_yugioh_card(card_id):
-    """One Yu-Gi-Oh! printing. Old IDs with no rarity use the first match for that set."""
-    response = requests.get(
-        YGO_URL, params={"id": card_id.split("|")[0]}, headers=HEADERS, timeout=15
-    )
-    if response.status_code != 200:
-        return None
-    data = response.json().get("data", [])
-    if not data:
-        return None
-
-    versions = _yugioh_versions(data[0])
-    match = next((v for v in versions if v["card_id"] == card_id), None)
-    if match is None:
-        match = next((v for v in versions if v["card_id"].startswith(card_id + "|")), None)
-    return {**match, "card_id": card_id} if match else None
-
-
-def search_yugioh(query):
-    """Yu-Gi-Oh! printings matching a name, one result per set and rarity."""
-    response = requests.get(YGO_URL, params={"fname": query}, headers=HEADERS, timeout=15)
-    if response.status_code == 400:
-        return []
-    response.raise_for_status()
-    cards = response.json().get("data", [])[:10]
-    return [version for card in cards for version in _yugioh_versions(card)][:48]
-
-def fetch_all_yugioh_prices(min_price=1.0):
-    """Every Yu-Gi-Oh! printing worth at least min_price, from YGOPRODeck's full card list."""
-    response = requests.get(YGO_URL, headers=HEADERS, timeout=60)
-    response.raise_for_status()
-
-    versions = []
-    for card in response.json().get("data", []):
-        for version in _yugioh_versions(card):
-            if version["price_usd"] is not None and version["price_usd"] >= min_price:
-                versions.append(version)
-
-    return versions
-
-
-# ----- One Piece (OPTCG API) -----
+def get_tcgcsv_card(game, card_id):
+    """One card printing from a TCGCSV game, by its Foilbeat ID, like "454515|Normal".
+    Uses only cards that are already loaded, so it never makes anyone wait."""
+    for card in tcgcsv.loaded_cards(game):
+        if card["card_id"] == card_id:
+            return card
+    return None
 
 
 # ----- One Piece (TCGplayer data, through TCGCSV) -----
 
 ONEPIECE_CATEGORY = 68
-
-
-def _onepiece_cards():
-    """Every One Piece card printing on TCGplayer (cached by tcgcsv)."""
-    return tcgcsv.get_all_cards(ONEPIECE_CATEGORY, "onepiece")
 
 
 def _search_key(text):
@@ -317,35 +260,65 @@ def _search_key(text):
 
 def get_onepiece_card(card_id):
     """One One Piece card printing, by its Foilbeat ID, like "454515|Normal"."""
-    for card in _onepiece_cards():
-        if card["card_id"] == card_id:
-            return card
-    return None
+    return get_tcgcsv_card("onepiece", card_id)
 
 
-def search_onepiece(query):
-    """One Piece cards whose name or number matches, one result per printing."""
+def search_tcgcsv(game, query):
+    """Cards from a TCGCSV game whose name or number matches, one result per printing."""
     key = _search_key(query)
     if not key:
         return []
     matches = [
-        card for card in _onepiece_cards()
+        card for card in tcgcsv.loaded_cards(game)
         if key in _search_key(card["name"]) or key in _search_key(card["number"])
     ]
     return matches[:48]
 
 
-def fetch_all_onepiece_prices(min_price=1.0):
-    """Every One Piece card printing worth at least min_price."""
+def fetch_all_tcgcsv_prices(game, min_price=1.0):
+    """Every printing in a TCGCSV game worth at least min_price. Waits for the full
+    download if it isn't loaded yet, which is fine for the bot's once-a-day job."""
+    cards = tcgcsv.get_all_cards(TCGCSV_GAMES[game], game)
     return [
-        card for card in _onepiece_cards()
+        card for card in cards
         if card["price_usd"] is not None and card["price_usd"] >= min_price
     ]
+
+
+def search_onepiece(query):
+    """One Piece cards whose name or number matches, one result per printing."""
+    return search_tcgcsv("onepiece", query)
+
+
+def fetch_all_onepiece_prices(min_price=1.0):
+    """Every One Piece card printing worth at least min_price."""
+    return fetch_all_tcgcsv_prices("onepiece", min_price)
+
+
+# ----- Yu-Gi-Oh! (TCGplayer data, through TCGCSV) -----
+
+YUGIOH_CATEGORY = 2
+
+
+def get_yugioh_card(card_id):
+    """One Yu-Gi-Oh! card printing, by its Foilbeat ID, like "486040|1st Edition"."""
+    return get_tcgcsv_card("yugioh", card_id)
+
+
+def search_yugioh(query):
+    """Yu-Gi-Oh! cards whose name or set code matches, one result per printing."""
+    return search_tcgcsv("yugioh", query)
+
+
+def fetch_all_yugioh_prices(min_price=1.0):
+    """Every Yu-Gi-Oh! card printing worth at least min_price."""
+    return fetch_all_tcgcsv_prices("yugioh", min_price)
 
 
 # Games whose cards come from TCGplayer through TCGCSV: game -> TCGplayer category
 TCGCSV_GAMES = {
     "onepiece": ONEPIECE_CATEGORY,
+    "yugioh": YUGIOH_CATEGORY,
 }
 
 
