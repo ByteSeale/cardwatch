@@ -389,7 +389,7 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
                     game, card_id, price_usd AS old_price
                 FROM daily_prices
                 WHERE price_date < (SELECT MAX(price_date) FROM daily_prices)
-                  AND price_date >= (SELECT MAX(price_date) FROM daily_prices) - %s
+                AND price_date >= (SELECT MAX(price_date) FROM daily_prices) - %s
                 ORDER BY game, card_id, price_date
             )
             SELECT
@@ -398,13 +398,17 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
                 e.old_price,
                 l.now_price,
                 l.now_price - e.old_price AS change,
-                (l.now_price - e.old_price) / e.old_price * 100 AS change_pct
+                (l.now_price - e.old_price) / e.old_price * 100 AS change_pct,
+                                ROW_NUMBER() OVER (
+                    PARTITION BY d.game
+                    ORDER BY (l.now_price - e.old_price) / e.old_price
+                ) AS game_rank
             FROM latest AS l
             JOIN earlier AS e ON e.game = l.game AND e.card_id = l.card_id
             JOIN card_details AS d ON d.game = l.game AND d.card_id = l.card_id
             WHERE l.now_price < e.old_price
-              AND e.old_price >= %s
-            ORDER BY change_pct
+            AND e.old_price >= %s
+            ORDER BY game_rank, change_pct
             LIMIT %s
             """,
             (days, min_price, limit),
