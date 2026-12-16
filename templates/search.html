@@ -56,7 +56,7 @@
             {% endif %}
           </p>
           {% if result.listing_url %}
-            <a class="listing-link" href="{{ result.listing_url }}" target="_blank" rel="noopener noreferrer">
+            <a class="listing-link" href="{{ url_for('go_to_listing', game=result.game, card_id=result.card_id) }}" target="_blank" rel="noopener noreferrer">
               View listing ↗
             </a>
           {% endif %}

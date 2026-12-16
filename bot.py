@@ -11,6 +11,7 @@ import db
 from cards import (
     fetch_all_mtg_prices, fetch_all_onepiece_prices, fetch_all_pokemon_prices,
     fetch_all_yugioh_prices, get_card_by_id, search_card, search_printings,
+    start_background_loading,
 )
 
 load_dotenv()
@@ -366,3 +367,6 @@ async def history(interaction: discord.Interaction, game: app_commands.Choice[st
 
 if __name__ == "__main__":
     bot.run(TOKEN)
+    if __name__ == "__main__":
+        start_background_loading()
+        bot.run(TOKEN)

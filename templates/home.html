@@ -124,7 +124,7 @@
 
                 <h4>
                   {% if card.listing_url %}
-                    <a href="{{ card.listing_url }}" target="_blank" rel="noopener noreferrer">{{ card.card_name }}</a>
+                    <a href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">{{ card.card_name }}</a>
                   {% else %}
                     {{ card.card_name }}
                   {% endif %}

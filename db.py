@@ -504,6 +504,22 @@ def has_daily_prices(price_date):
         ).fetchone()
         return row["found"]
 
+def get_listing_url(game, card_id):
+    """The saved listing link for one card, or None if Foilbeat doesn't have one."""
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT listing_url FROM tracked_cards
+            WHERE game = %s AND card_id = %s AND listing_url IS NOT NULL
+            UNION ALL
+            SELECT listing_url FROM daily_prices
+            WHERE game = %s AND card_id = %s AND listing_url IS NOT NULL
+            LIMIT 1
+            """,
+            (game, card_id, game, card_id),
+        ).fetchone()
+        return row["listing_url"] if row else None
+
 
 def delete_user_data(user_id):
     """Remove everything Foilbeat stores about one person: their watchlist and share link."""

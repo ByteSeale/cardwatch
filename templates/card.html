@@ -30,6 +30,12 @@
         </span>
       </div>
 
+            {% if card.listing_url %}
+        <a class="button listing-button" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
+          View listing ↗
+        </a>
+      {% endif %}
+
       <div class="panel">
         <h2>Price alert</h2>
         <form class="inline-form" method="post" action="{{ url_for('change_threshold') }}">

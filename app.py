@@ -4,7 +4,7 @@ import math
 import os
 import re
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import requests
 from dotenv import load_dotenv
@@ -15,7 +15,7 @@ from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import db
-from cards import get_cached_card, get_card_by_id, search_printings
+from cards import get_cached_card, get_card_by_id, search_printings, start_background_loading
 
 load_dotenv()
 
@@ -43,6 +43,13 @@ GAME_NAMES = {
 }
 SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
 MAX_CARD_ID_LENGTH = 200
+ALLOWED_LISTING_HOSTS = {
+    "www.tcgplayer.com",
+    "tcgplayer.com",
+    "partner.tcgplayer.com",
+    "ygoprodeck.com",
+    "www.ygoprodeck.com",
+} 
 
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
@@ -70,6 +77,7 @@ app.config.update(
 )
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 csrf = CSRFProtect(app)
+start_background_loading()
 
 
 @app.after_request
@@ -112,6 +120,14 @@ def inject_globals():
         "theme": current_theme(),
     }
 
+def safe_listing_url(url):
+    """The link if it's https and on an approved site, otherwise None."""
+    if not url:
+        return None
+    parts = urlparse(url)
+    if parts.scheme == "https" and parts.hostname in ALLOWED_LISTING_HOSTS:
+        return url
+    return None
 
 @app.template_filter("anchor")
 def anchor_id(card_id):
@@ -256,6 +272,22 @@ def watchlist():
         share_expired=share_expired,
         share_days=share_days,
     )
+
+
+@app.route("/go/<game>/<path:card_id>")
+def go_to_listing(game, card_id):
+    if game not in GAME_NAMES or len(card_id) > MAX_CARD_ID_LENGTH:
+        abort(404)
+
+    url = db.get_listing_url(game, card_id)
+    if not url:
+        card = get_cached_card(game, card_id)
+        url = card["listing_url"] if card else None
+
+    url = safe_listing_url(url)
+    if not url:
+        abort(404)
+    return redirect(url, code=302)
 
 
 @app.route("/card/<game>/<path:card_id>")

@@ -1,11 +1,14 @@
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
+import re
 import tempfile
 import time
 from urllib.parse import quote, quote_plus
 
 import requests
+
+import tcgcsv
 
 HEADERS = {
     "User-Agent": "Foilbeat/0.3 (Discord bot; github.com/ByteSeale/Foilbeat)",
@@ -22,6 +25,10 @@ _search_cache = {}
 _card_cache = {}
 OPTCG_URL = "https://optcgapi.com/api/sets"
 OPTCG_ALL_URL = "https://optcgapi.com/api/allSetCards/"
+TCGCSV_ONEPIECE_URL = "https://tcgcsv.com/tcgplayer/68"
+LISTING_CACHE_SECONDS = 24 * 60 * 60
+_onepiece_groups_cache = {}
+_onepiece_links_cache = {}
 
 
 def _to_float(value):
@@ -292,71 +299,62 @@ def fetch_all_yugioh_prices(min_price=1.0):
 
 # ----- One Piece (OPTCG API) -----
 
-def _onepiece_version(card):
-    """One art of a One Piece card. The image ID (like OP01-120_p1) tells the arts apart."""
-    base_name, *extras = card["card_name"].split(" (")
-    extras = [e.rstrip(")") for e in extras]
-    extras = [e for e in extras if e != card.get("card_set_id")]
-    return {
-        "card_id": card["card_image_id"],
-        "name": base_name,
-        "game": "onepiece",
-        "set_name": card.get("set_name"),
-        "version": " · ".join(extras) or "Regular",
-        "price_usd": _to_float(card.get("market_price")),
-        "image_url": card.get("card_image"),
-        "listing_url": _tcgplayer_search(
-            "one-piece-card-game", f"{base_name} {card.get('card_set_id', '')}"
-        ),
-    }
+
+# ----- One Piece (TCGplayer data, through TCGCSV) -----
+
+ONEPIECE_CATEGORY = 68
+
+
+def _onepiece_cards():
+    """Every One Piece card printing on TCGplayer (cached by tcgcsv)."""
+    return tcgcsv.get_all_cards(ONEPIECE_CATEGORY, "onepiece")
+
+
+def _search_key(text):
+    """Text squashed for searching: "Monkey.D.Luffy" -> "monkeydluffy"."""
+    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
 
 def get_onepiece_card(card_id):
-    """One One Piece card art, by its image ID."""
-    card_set_id = card_id.split("_")[0]
-    response = requests.get(
-        f"{OPTCG_URL}/card/{quote(card_set_id, safe='')}/", headers=HEADERS, timeout=15
-    )
-    if response.status_code != 200:
-        return None
-    data = response.json()
-    if not isinstance(data, list):
-        return None
-    for card in data:
-        if card.get("card_image_id") == card_id:
-            return _onepiece_version(card)
+    """One One Piece card printing, by its Foilbeat ID, like "454515|Normal"."""
+    for card in _onepiece_cards():
+        if card["card_id"] == card_id:
+            return card
     return None
 
 
 def search_onepiece(query):
-    """One Piece cards matching a name, one result per art."""
-    response = requests.get(
-        f"{OPTCG_URL}/filtered/", params={"card_name": query}, headers=HEADERS, timeout=15
-    )
-    if response.status_code == 404:
+    """One Piece cards whose name or number matches, one result per printing."""
+    key = _search_key(query)
+    if not key:
         return []
-    response.raise_for_status()
-    data = response.json()
-    if not isinstance(data, list):
-        return []
-    return [_onepiece_version(card) for card in data[:48]]
+    matches = [
+        card for card in _onepiece_cards()
+        if key in _search_key(card["name"]) or key in _search_key(card["number"])
+    ]
+    return matches[:48]
+
 
 def fetch_all_onepiece_prices(min_price=1.0):
-    """Every One Piece card art worth at least min_price, from the OPTCG API's full set list."""
-    response = requests.get(OPTCG_ALL_URL, headers=HEADERS, timeout=60)
-    response.raise_for_status()
-    data = response.json()
-    if not isinstance(data, list):
-        return []
+    """Every One Piece card printing worth at least min_price."""
+    return [
+        card for card in _onepiece_cards()
+        if card["price_usd"] is not None and card["price_usd"] >= min_price
+    ]
 
-    versions = []
-    for card in data:
-        version = _onepiece_version(card)
-        if version["price_usd"] is not None and version["price_usd"] >= min_price:
-            versions.append(version)
 
-    return versions
+# Games whose cards come from TCGplayer through TCGCSV: game -> TCGplayer category
+TCGCSV_GAMES = {
+    "onepiece": ONEPIECE_CATEGORY,
+}
 
+
+def start_background_loading():
+    """Load every TCGCSV game's cards in the background, and keep them fresh."""
+    for game, category_id in TCGCSV_GAMES.items():
+        tcgcsv.keep_loaded(category_id, game)
+
+        
 # ----- One entry point for every game -----
 
 GET_CARD = {

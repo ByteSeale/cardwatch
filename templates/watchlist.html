@@ -116,7 +116,7 @@
 
               <div class="tile-actions">
                 {% if card.listing_url %}
-                  <a class="listing-link" href="{{ card.listing_url }}" target="_blank" rel="noopener noreferrer">
+                  <a class="listing-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
                     Listing ↗
                   </a>
                 {% endif %}
