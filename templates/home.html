@@ -80,6 +80,40 @@
     </figure>
   {% endif %}
 
+  {% if drops %}
+    <section class="drops">
+      <div class="drops-header">
+        <div>
+          <h2>Price drops</h2>
+          <p class="section-intro">The biggest drops over the last 3 days, across every game. Updated daily at 6 a.m. ET.</p>
+        </div>
+        <div class="carousel-buttons">
+          <button type="button" class="carousel-button" data-direction="-1" aria-label="Previous cards">‹</button>
+          <button type="button" class="carousel-button" data-direction="1" aria-label="Next cards">›</button>
+          <button type="button" class="carousel-button carousel-pause" aria-label="Pause scrolling" aria-pressed="false">❚❚</button>
+        </div>
+      </div>
+
+      <ul class="carousel">
+        {% for card in drops %}
+          <li class="drop-card">
+            <a class="drop-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
+              {% if card.image_url %}
+                <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+              {% else %}
+                <div class="card-placeholder">No image yet</div>
+              {% endif %}
+              <span class="drop-pct">▼ {{ "%.0f"|format(card.change_pct|abs) }}%</span>
+              <span class="drop-name">{{ card.card_name }}</span>
+              <span class="drop-meta">{{ game_names[card.game] }}{% if card.version %} · {{ card.version }}{% endif %}</span>
+              <span class="drop-prices">${{ "%.2f"|format(card.old_price) }} → <strong>${{ "%.2f"|format(card.now_price) }}</strong></span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
   {% if not user %}
     <section class="how-it-works">
       <h2>How it works</h2>
@@ -100,53 +134,6 @@
           <p>Foilbeat checks prices every 30 minutes and messages you on Discord.</p>
         </li>
       </ol>
-    </section>
-  {% endif %}
-
-  {% if mover_groups %}
-    <section class="movers">
-      <h2>Biggest movers today</h2>
-          <p class="section-intro">Updated daily at 6 a.m. ET</p>
-
-      {% for game, game_cards in mover_groups %}
-        <section class="game-section">
-          <h3 class="game-heading">{{ game_names[game] }}</h3>
-
-          <ul class="card-grid">
-            {% for card in game_cards %}
-              {% set up = card.change > 0 %}
-              <li class="card-tile">
-                {% if card.image_url %}
-                  <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
-                {% else %}
-                  <div class="card-placeholder">No image yet</div>
-                {% endif %}
-
-                <h4>
-                  {% if card.listing_url %}
-                    <a href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">{{ card.card_name }}</a>
-                  {% else %}
-                    {{ card.card_name }}
-                  {% endif %}
-                </h4>
-                {% if card.set_name %}
-                  <p class="meta">{{ card.set_name }}</p>
-                {% endif %}
-                {% if card.version %}
-                  <p class="version-badge">{{ card.version }}</p>
-                {% endif %}
-
-                <p class="price">${{ "%.2f"|format(card.now_price) }}</p>
-                <p class="mover-change {{ 'price-up' if up else 'price-down' }}">
-                  {{ "▲" if up else "▼" }}
-                  {{ "+" if up else "−" }}${{ "%.2f"|format(card.change|abs) }}
-                  ({{ "+" if up else "−" }}{{ "%.1f"|format(card.change_pct|abs) }}%)
-                </p>
-              </li>
-            {% endfor %}
-          </ul>
-        </section>
-      {% endfor %}
     </section>
   {% endif %}
 

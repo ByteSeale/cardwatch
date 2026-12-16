@@ -69,11 +69,6 @@ def init_db():
                 game TEXT NOT NULL,
                 card_id TEXT NOT NULL,
                 price_date DATE NOT NULL,
-                card_name TEXT NOT NULL,
-                set_name TEXT,
-                version TEXT,
-                image_url TEXT,
-                listing_url TEXT,
                 price_usd DOUBLE PRECISION NOT NULL,
                 PRIMARY KEY (game, card_id, price_date)
             )
@@ -81,6 +76,18 @@ def init_db():
         conn.execute("""
             CREATE INDEX IF NOT EXISTS daily_prices_date_idx
             ON daily_prices (price_date)
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS card_details (
+                game TEXT NOT NULL,
+                card_id TEXT NOT NULL,
+                card_name TEXT NOT NULL,
+                set_name TEXT,
+                version TEXT,
+                image_url TEXT,
+                listing_url TEXT,
+                PRIMARY KEY (game, card_id)
+            )
         """)
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS set_name TEXT")
@@ -367,116 +374,40 @@ def get_biggest_mover(user_id, hours=24):
         ).fetchone()
 
 
-def get_biggest_movers(per_game=3, hours=24, min_price=1.0):
-    """The cards whose prices moved the most (by percent) in the last day, top few per game."""
+def get_price_drops(limit=20, days=2, min_price=3.0):
+    """The cards whose prices dropped the most (by percent) over the last few days,
+    across every game, biggest drop first."""
     with get_connection() as conn:
         return conn.execute(
             """
             WITH latest AS (
-                SELECT DISTINCT ON (game, card_id)
-                    game, card_id, price_usd AS now_price
-                FROM price_history
-                WHERE price_usd > 0
-                AND recorded_at >= now() - interval '2 hours'
-                ORDER BY game, card_id, recorded_at DESC
+                SELECT game, card_id, price_usd AS now_price FROM daily_prices
+                WHERE price_date = (SELECT MAX(price_date) FROM daily_prices)
             ),
             earlier AS (
                 SELECT DISTINCT ON (game, card_id)
                     game, card_id, price_usd AS old_price
-                FROM price_history
-                WHERE price_usd > 0
-                AND recorded_at <= now() - make_interval(hours => %s)
-                ORDER BY game, card_id, recorded_at DESC
-            ),
-            details AS (
-                SELECT
-                    game,
-                    card_id,
-                    MAX(card_name) AS card_name,
-                    MAX(set_name) AS set_name,
-                    MAX(version) AS version,
-                    MAX(image_url) AS image_url,
-                    MAX(listing_url) AS listing_url
-                FROM tracked_cards
-                GROUP BY game, card_id
-            ),
-            moves AS (
-                SELECT
-                    game,
-                    card_id,
-                    d.card_name,
-                    d.set_name,
-                    d.version,
-                    d.image_url,
-                    d.listing_url,
-                    l.now_price,
-                    e.old_price,
-                    l.now_price - e.old_price AS change,
-                    (l.now_price - e.old_price) / e.old_price * 100 AS change_pct,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY game
-                        ORDER BY abs((l.now_price - e.old_price) / e.old_price) DESC
-                    ) AS rank
-                FROM latest AS l
-                JOIN earlier AS e USING (game, card_id)
-                JOIN details AS d USING (game, card_id)
-                WHERE l.now_price <> e.old_price
-                  AND l.now_price >= %s
+                FROM daily_prices
+                WHERE price_date < (SELECT MAX(price_date) FROM daily_prices)
+                  AND price_date >= (SELECT MAX(price_date) FROM daily_prices) - %s
+                ORDER BY game, card_id, price_date
             )
-            SELECT * FROM moves
-            WHERE rank <= %s
-            ORDER BY game, rank
+            SELECT
+                d.game, d.card_id, d.card_name, d.set_name, d.version,
+                d.image_url, d.listing_url,
+                e.old_price,
+                l.now_price,
+                l.now_price - e.old_price AS change,
+                (l.now_price - e.old_price) / e.old_price * 100 AS change_pct
+            FROM latest AS l
+            JOIN earlier AS e ON e.game = l.game AND e.card_id = l.card_id
+            JOIN card_details AS d ON d.game = l.game AND d.card_id = l.card_id
+            WHERE l.now_price < e.old_price
+              AND e.old_price >= %s
+            ORDER BY change_pct
+            LIMIT %s
             """,
-            (hours, min_price, per_game),
-        ).fetchall()
-
-def get_market_movers(per_game=3, min_price=1.0):
-    """The cards whose prices moved the most (by percent) between the two newest days
-    in daily_prices, top few per game. Empty until there are two days to compare."""
-    with get_connection() as conn:
-        return conn.execute(
-            """
-            WITH days AS (
-                SELECT DISTINCT price_date FROM daily_prices
-                ORDER BY price_date DESC
-                LIMIT 2
-            ),
-            latest_day AS (
-                SELECT * FROM daily_prices
-                WHERE price_date = (SELECT MAX(price_date) FROM days)
-            ),
-            previous_day AS (
-                SELECT game, card_id, price_usd AS old_price FROM daily_prices
-                WHERE price_date = (SELECT MIN(price_date) FROM days)
-            ),
-            moves AS (
-                SELECT
-                    l.game,
-                    l.card_id,
-                    l.card_name,
-                    l.set_name,
-                    l.version,
-                    l.image_url,
-                    l.listing_url,
-                    l.price_usd AS now_price,
-                    p.old_price,
-                    l.price_usd - p.old_price AS change,
-                    (l.price_usd - p.old_price) / p.old_price * 100 AS change_pct,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY l.game
-                        ORDER BY abs((l.price_usd - p.old_price) / p.old_price) DESC
-                    ) AS rank
-                FROM latest_day AS l
-                JOIN previous_day AS p
-                  ON p.game = l.game AND p.card_id = l.card_id
-                WHERE l.price_usd <> p.old_price
-                  AND l.price_usd >= %s
-            )
-            SELECT * FROM moves
-            WHERE rank <= %s
-            ORDER BY game, rank
-            """,
-            (min_price, per_game),
+            (days, min_price, limit),
         ).fetchall()
 
 
@@ -484,29 +415,42 @@ def save_daily_prices(game, cards, price_date, min_price=1.0):
     """Save one day's prices for many cards at once.
     Running it twice on the same day updates the prices instead of making duplicates."""
     rows = [
-        (game, c["card_id"], price_date, c["name"], c["set_name"], c["version"],
-        c["image_url"], c["listing_url"], c["price_usd"])
+            (game, c["card_id"], price_date, c["price_usd"])
         for c in cards
         if c["price_usd"] is not None and c["price_usd"] >= min_price
         ]
+
+    details = [
+        (game, c["card_id"], c["name"], c["set_name"], c["version"],
+        c["image_url"], c["listing_url"])
+        for c in cards
+        if c["price_usd"] is not None and c["price_usd"] >= min_price
+        ]    
 
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.executemany(
                 """
-                INSERT INTO daily_prices
-                    (game, card_id, price_date, card_name, set_name, version,
-                    image_url, listing_url, price_usd)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO daily_prices (game, card_id, price_date, price_usd)
+                VALUES (%s, %s, %s, %s)
                 ON CONFLICT (game, card_id, price_date) DO UPDATE
+                SET price_usd = EXCLUDED.price_usd
+                """,
+                rows,
+            )
+            cur.executemany(
+                """
+                INSERT INTO card_details
+                    (game, card_id, card_name, set_name, version, image_url, listing_url)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (game, card_id) DO UPDATE
                 SET card_name = EXCLUDED.card_name,
                     set_name = EXCLUDED.set_name,
                     version = EXCLUDED.version,
                     image_url = EXCLUDED.image_url,
-                    listing_url = EXCLUDED.listing_url,
-                    price_usd = EXCLUDED.price_usd
+                    listing_url = EXCLUDED.listing_url
                 """,
-                rows,
+                details,
             )
     return len(rows)
 
@@ -538,7 +482,7 @@ def get_listing_url(game, card_id):
             SELECT listing_url FROM tracked_cards
             WHERE game = %s AND card_id = %s AND listing_url IS NOT NULL
             UNION ALL
-            SELECT listing_url FROM daily_prices
+            SELECT listing_url FROM card_details
             WHERE game = %s AND card_id = %s AND listing_url IS NOT NULL
             LIMIT 1
             """,

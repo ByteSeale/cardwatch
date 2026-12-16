@@ -889,11 +889,14 @@ select:focus {
   color: #c9cbd1;
 }
 
-/* Biggest movers: two games per row, each in its own panel */
-.movers {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.25rem;
+/* Price drops carousel: one sliding row, biggest drop first */
+.how-it-works,
+.drops,
+.final-cta {
+  margin-top: 3rem;
+}
+
+.drops {
   padding: 1.5rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -901,89 +904,126 @@ select:focus {
   box-shadow: var(--shadow);
 }
 
-/* Home page: the same space between every section */
-.how-it-works,
-.movers,
-.final-cta {
-  margin-top: 3rem;
+.drops-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.movers > h2,
-.movers > .section-intro {
-  grid-column: 1 / -1;
-  margin-bottom: 0;
+.drops-header h2 {
+  margin: 0;
 }
 
-.movers .game-section {
-  margin-top: 0;
-  padding: 1.25rem;
+.drops-header .section-intro {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+}
+
+.carousel-buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.carousel-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.carousel {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.5rem 0.25rem 1rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.drop-card {
+  flex: 0 0 170px;
+}
+
+.drop-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  height: 100%;
+  padding: 0.6rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: none;
-}
-
-.movers .game-heading {
-  font-size: 1.1rem;
-}
-
-.movers .card-grid {
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-}
-
-.movers .card-tile {
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  color: var(--text);
+  text-decoration: none;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.movers .card-tile:hover {
+.drop-link:hover,
+.drop-link:focus-visible {
   transform: translateY(-4px);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
 }
 
+.drop-link img,
+.drop-link .card-placeholder {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  margin-bottom: 0.4rem;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.drop-pct {
+  color: var(--price-down);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.drop-name,
+.drop-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.drop-name {
+  font-weight: 700;
+}
+
+.drop-meta,
+.drop-prices {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.drop-prices strong {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .movers .card-tile {
+  .drop-link {
     transition: none;
   }
 
-  .movers .card-tile:hover {
+  .drop-link:hover,
+  .drop-link:focus-visible {
     transform: none;
   }
-}
-
-.movers .card-tile h4 {
-  font-size: 0.9rem;
-}
-
-.movers .price {
-  font-size: 1rem;
-}
-
-@media (max-width: 900px) {
-  .movers {
-    grid-template-columns: 1fr;
-  }
-}
-
-.movers .section-intro {
-  margin-top: -1rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--border);
-  opacity: 0.75;
-}
-
-.mover-change {
-  align-self: flex-start;
-  margin: 0.25rem 0 0;
-  padding: 0.15rem 0.6rem;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 800;
 }
 
 /* Discord alert pop-up: overlaps the hero's bottom-right edge (logged-out visitors only) */
@@ -1007,7 +1047,7 @@ select:focus {
   animation: toast-pop 0.5s ease-out 0.6s both;
 }
 
-.discord-toast + .how-it-works {
+.discord-toast + .drops {
   margin-top: 0.5rem;
 }
 

@@ -143,3 +143,103 @@ if (themeToggle) {
     themeToggle.querySelector("span").textContent = next === "dark" ? "☀" : "☾";
   });
 }
+
+// Price drops carousel: glides on its own and loops forever. It pauses while
+// you point at it or tab into it, and when you press pause. People who turned on
+// "reduce motion" start paused, and can press play if they want it.
+const carousel = document.querySelector(".carousel");
+
+if (carousel) {
+  const pauseButton = document.querySelector(".carousel-pause");
+  const cardCount = carousel.children.length;
+
+  // Copy every card onto the end, so the row can loop with no jump.
+  // The copies are hidden from screen readers and skipped by the Tab key.
+  Array.from(carousel.children).forEach((card) => {
+    const copy = card.cloneNode(true);
+    copy.setAttribute("aria-hidden", "true");
+    copy.querySelector("a").tabIndex = -1;
+    carousel.appendChild(copy);
+  });
+
+  // How far the row slides before the copies line up with the start: one full set of cards.
+  function loopWidth() {
+    return carousel.children[cardCount].offsetLeft - carousel.children[0].offsetLeft;
+  }
+
+  // How far one arrow click moves the row: one card plus the gap after it.
+  function cardStep() {
+    return carousel.children[1].offsetLeft - carousel.children[0].offsetLeft;
+  }
+
+    // The glide: on every screen refresh, nudge the row a little to the left.
+  const speed = 30; // pixels per second
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let pausedByButton = reduceMotion;
+  let pausedByVisitor = false;
+  let arrowMoving = false;
+  let position = 0;
+  let lastTime = null;
+
+  function glide(time) {
+    const running = !pausedByButton && !pausedByVisitor && !arrowMoving;
+
+    if (running && lastTime !== null) {
+      const seconds = Math.min(time - lastTime, 100) / 1000;
+      position += speed * seconds;
+      if (position >= loopWidth()) {
+        position -= loopWidth();
+      }
+      carousel.scrollLeft = position;
+    } else {
+      position = carousel.scrollLeft;
+    }
+
+    lastTime = time;
+    requestAnimationFrame(glide);
+  }
+
+    // Pause while a visitor points at or touches the cards, or tabs into them.
+  carousel.addEventListener("pointerenter", () => { pausedByVisitor = true; });
+  carousel.addEventListener("pointerleave", () => { pausedByVisitor = false; });
+  carousel.addEventListener("focusin", () => { pausedByVisitor = true; });
+  carousel.addEventListener("focusout", () => { pausedByVisitor = false; });
+
+  // The pause button shows ❚❚ while the row moves and ▶ while it's paused.
+  function showPauseState() {
+    pauseButton.setAttribute("aria-pressed", String(pausedByButton));
+    pauseButton.textContent = pausedByButton ? "▶" : "❚❚";
+  }
+
+  pauseButton.addEventListener("click", () => {
+    pausedByButton = !pausedByButton;
+    showPauseState();
+  });
+
+  showPauseState();
+
+  requestAnimationFrame(glide);
+
+  // The arrows jump one card at a time. That's the "go faster" button.
+  let arrowTimer = null;
+
+  document.querySelectorAll(".carousel-button[data-direction]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const direction = Number(button.dataset.direction);
+      const step = cardStep();
+
+      // Near either end, quietly jump one full set first, so there's always room to move.
+      if (direction > 0 && carousel.scrollLeft + step >= loopWidth()) {
+        carousel.scrollLeft -= loopWidth();
+      } else if (direction < 0 && carousel.scrollLeft - step < 0) {
+        carousel.scrollLeft += loopWidth();
+      }
+
+      arrowMoving = true;
+      carousel.scrollBy({ left: direction * step, behavior: reduceMotion ? "auto" : "smooth" });
+
+      clearTimeout(arrowTimer);
+      arrowTimer = setTimeout(() => { arrowMoving = false; }, 500);
+    });
+  });
+}
