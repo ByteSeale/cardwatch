@@ -354,8 +354,15 @@ def start_background_loading():
     for game, category_id in TCGCSV_GAMES.items():
         tcgcsv.keep_loaded(category_id, game)
 
-        
+
 # ----- One entry point for every game -----
+
+
+def price_note(game):
+    """A short note about how often a game's prices update, or None if it needs none."""
+    if game in TCGCSV_GAMES:
+        return "Prices for this game update once a day."
+    return None
 
 GET_CARD = {
     "mtg": get_mtg_card,

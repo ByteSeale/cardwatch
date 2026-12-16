@@ -30,6 +30,11 @@
         </span>
       </div>
 
+            {% set note = price_note(card.game) %}
+      {% if note %}
+        <p class="price-note">{{ note }}</p>
+      {% endif %}
+
             {% if card.listing_url %}
         <a class="button listing-button" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
           View listing ↗

@@ -622,6 +622,12 @@ select:focus {
   line-height: 1.1;
 }
 
+.price-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
 .panel {
   width: 100%;
   padding: 1.25rem 1.5rem;

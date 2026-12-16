@@ -15,7 +15,9 @@ from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import db
-from cards import get_cached_card, get_card_by_id, search_printings, start_background_loading
+from cards import (
+    get_cached_card, get_card_by_id, price_note, search_printings, start_background_loading,
+)
 
 load_dotenv()
 
@@ -118,6 +120,7 @@ def inject_globals():
         "current_year": datetime.now(timezone.utc).year,
         "asset_version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:8],
         "theme": current_theme(),
+        "price_note": price_note,
     }
 
 def safe_listing_url(url):

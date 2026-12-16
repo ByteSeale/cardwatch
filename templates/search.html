@@ -34,6 +34,10 @@
   {% endif %}
 
   {% if results %}
+      {% set note = price_note(game) %}
+    {% if note %}
+      <p class="price-note">{{ note }}</p>
+    {% endif %}
     <ul class="card-grid">
       {% for result in results %}
         <li class="card-tile" id="result-{{ result.card_id|anchor }}">

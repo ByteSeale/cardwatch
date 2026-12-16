@@ -11,7 +11,7 @@ import db
 from cards import (
     fetch_all_mtg_prices, fetch_all_onepiece_prices, fetch_all_pokemon_prices,
     fetch_all_yugioh_prices, get_card_by_id, search_card, search_printings,
-    start_background_loading,
+    price_note, start_background_loading,
 )
 
 load_dotenv()
@@ -241,10 +241,14 @@ async def track(
 
     label = card_label(card["name"], card["version"])
     if added:
-        await interaction.followup.send(
+        message = (
             f"Now tracking **{label}** ({card['set_name']}). "
             f"I'll DM you if the price moves by ${threshold:.2f} or more."
         )
+        note = price_note(card["game"])
+        if note:
+            message += f"\n-# {note}"
+        await interaction.followup.send(message)
     else:
         await interaction.followup.send(f"You're already tracking **{label}**.")
 
@@ -366,7 +370,5 @@ async def history(interaction: discord.Interaction, game: app_commands.Choice[st
 
 
 if __name__ == "__main__":
+    start_background_loading()
     bot.run(TOKEN)
-    if __name__ == "__main__":
-        start_background_loading()
-        bot.run(TOKEN)
