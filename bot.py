@@ -82,20 +82,31 @@ async def check_prices():
 
             trackers = await run_blocking(db.get_trackers_for_card, game, card_id)
             for tracker in trackers:
-                old_price = tracker["last_price"]
+                reference = tracker["reference_price"]
+                if reference is None:
+                    reference = tracker["last_price"]
                 threshold = tracker["alert_threshold"]
 
-                if old_price is not None and abs(new_price - old_price) >= threshold:
+                direction = None
+                if reference is not None:
+                    if reference - new_price >= threshold:
+                        direction = "down"
+                    elif tracker["alert_on_rise"] and new_price - reference >= threshold:
+                        direction = "up"
+
+                if direction:
                     try:
                         user = await bot.fetch_user(int(tracker["user_id"]))
-                        direction = "up" if new_price > old_price else "down"
                         await user.send(
                             f"**{tracker['card_name']}** moved {direction}: "
-                            f"${old_price:.2f} -> ${new_price:.2f} "
+                            f"${reference:.2f} -> ${new_price:.2f} "
                             f"(threshold: ${threshold:.2f})"
                         )
                     except discord.Forbidden:
                         pass
+                    await run_blocking(db.update_reference_price, tracker["id"], new_price)
+                elif reference is None or (new_price > reference and not tracker["alert_on_rise"]):
+                    await run_blocking(db.update_reference_price, tracker["id"], new_price)
 
                 await run_blocking(db.update_last_price, tracker["id"], new_price)
         except Exception as err:
@@ -206,7 +217,8 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
 @app_commands.describe(
     game="Which trading card game",
     name="The card's name",
-    threshold="Alert me when the price moves by at least this many dollars (default $1.00)",
+    threshold="Alert me when the price drops by at least this many dollars (default $1.00)",
+    rises="Also alert me when the price goes up (off by default)",
 )
 @app_commands.choices(game=GAME_CHOICES)
 @app_commands.autocomplete(name=card_name_autocomplete)
@@ -215,6 +227,7 @@ async def track(
     game: app_commands.Choice[str],
     name: str,
     threshold: app_commands.Range[float, 0.01] = 1.0,
+    rises: bool = False,
 ):
     await interaction.response.defer()
 
@@ -236,14 +249,17 @@ async def track(
         version=card["version"],
         listing_url=card["listing_url"],
     )
+    if added and rises:
+        await run_blocking(db.set_alert_on_rise, interaction.user.id, card["game"], card["card_id"], True)
     if added and card["price_usd"] is not None:
         await run_blocking(db.record_price, card["card_id"], card["game"], card["price_usd"])
 
     label = card_label(card["name"], card["version"])
     if added:
+        change_word = "moves" if rises else "drops"
         message = (
             f"Now tracking **{label}** ({card['set_name']}). "
-            f"I'll DM you if the price moves by ${threshold:.2f} or more."
+            f"I'll DM you if the price {change_word} by ${threshold:.2f} or more."
         )
         note = price_note(card["game"])
         if note:
@@ -321,10 +337,10 @@ async def watchlist(interaction: discord.Interaction):
             price_text = f"${c['last_price']:.2f}"
         else:
             price_text = "No price yet"
-
+        change_word = "moves" if c["alert_on_rise"] else "drops"
         embed.add_field(
             name=c["card_name"][:256],
-            value=f"{GAME_NAMES.get(c['game'], c['game'])} · {price_text} · alert at ±${c['alert_threshold']:.2f}",
+            value=f"{GAME_NAMES.get(c['game'], c['game'])} · {price_text} · alert if it {change_word} ${c['alert_threshold']:.2f}",
             inline=False,
         )
 

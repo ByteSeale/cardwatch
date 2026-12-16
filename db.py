@@ -87,6 +87,9 @@ def init_db():
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS version TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS listing_url TEXT")
         conn.execute("ALTER TABLE watchlist_shares ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ")
+        conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS reference_price DOUBLE PRECISION")
+        conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS alert_on_rise BOOLEAN NOT NULL DEFAULT false")
+        conn.execute("UPDATE tracked_cards SET reference_price = last_price WHERE reference_price IS NULL")
 
 
 def track_card(user_id, game, card_name, card_id, alert_threshold=1.0, last_price=None,
@@ -97,13 +100,13 @@ def track_card(user_id, game, card_name, card_id, alert_threshold=1.0, last_pric
             """
             INSERT INTO tracked_cards
                 (user_id, game, card_name, card_id, alert_threshold, last_price,
-                 image_url, set_name, version, listing_url)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 image_url, set_name, version, listing_url, reference_price)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (user_id, game, card_id) DO NOTHING
             RETURNING id
             """,
             (str(user_id), game, card_name, card_id, alert_threshold, last_price,
-             image_url, set_name, version, listing_url),
+             image_url, set_name, version, listing_url, last_price),
         ).fetchone()
         return row is not None
 
@@ -148,6 +151,20 @@ def update_threshold(user_id, game, card_id, alert_threshold):
         return cur.rowcount > 0
 
 
+def set_alert_on_rise(user_id, game, card_id, alert_on_rise):
+    """Turn rise alerts on or off for one card in one user's watchlist."""
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            UPDATE tracked_cards
+            SET alert_on_rise = %s
+            WHERE user_id = %s AND game = %s AND card_id = %s
+            """,
+            (alert_on_rise, str(user_id), game, card_id),
+        )
+        return cur.rowcount > 0
+
+
 def get_watchlist(user_id):
     """All cards one user is tracking, newest first."""
     with get_connection() as conn:
@@ -178,6 +195,15 @@ def update_last_price(tracker_id, new_price):
         conn.execute(
             "UPDATE tracked_cards SET last_price = %s WHERE id = %s",
             (new_price, tracker_id),
+        )
+
+
+def update_reference_price(tracker_id, price):
+    """Move the price that drops are measured from, for one watchlist row."""
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE tracked_cards SET reference_price = %s WHERE id = %s",
+            (price, tracker_id),
         )
 
 

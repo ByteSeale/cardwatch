@@ -350,6 +350,7 @@ def track():
     game, card_id = read_card_form()
     query = request.form.get("q", "")[:100]
     threshold = parse_threshold(request.form.get("threshold")) or 1.0
+    alert_on_rise = request.form.get("alert_on_rise") == "on"
 
     card = get_cached_card(game, card_id)
     if not card:
@@ -375,6 +376,8 @@ def track():
     )
     if added and card["price_usd"] is not None:
         db.record_price(card["card_id"], card["game"], card["price_usd"])
+    if added and alert_on_rise:
+        db.set_alert_on_rise(session["user"]["id"], card["game"], card["card_id"], True)
 
     label = f"{card['name']} ({card['version']})" if card["version"] else card["name"]
     if added:
@@ -392,9 +395,12 @@ def change_threshold():
     if threshold is None:
         flash("Please enter a dollar amount from 0.01 to 100,000, like 1.50", "error")
         return redirect(url_for("card_detail", game=game, card_id=card_id))
-
+        
+    alert_on_rise = request.form.get("alert_on_rise") == "on"
+    
     if db.update_threshold(session["user"]["id"], game, card_id, threshold):
-        flash(f"✓ Alert updated to ±${threshold:.2f}", "success")
+        db.set_alert_on_rise(session["user"]["id"], game, card_id, alert_on_rise)
+        flash(f"✓ Alert updated to ${threshold:.2f}", "success")
     else:
         flash("That card isn't on your watchlist.", "error")
     return redirect(url_for("card_detail", game=game, card_id=card_id))
