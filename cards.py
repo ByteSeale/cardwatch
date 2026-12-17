@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
 import re
@@ -16,18 +15,10 @@ HEADERS = {
 }
 
 SCRYFALL_URL = "https://api.scryfall.com"
-TCGDEX_URL = "https://api.tcgdex.net/v2/en/cards"
-TCGDEX_SETS_URL = "https://api.tcgdex.net/v2/en/sets"
 
 SEARCH_CACHE_SECONDS = 600
 _search_cache = {}
 _card_cache = {}
-OPTCG_URL = "https://optcgapi.com/api/sets"
-OPTCG_ALL_URL = "https://optcgapi.com/api/allSetCards/"
-TCGCSV_ONEPIECE_URL = "https://tcgcsv.com/tcgplayer/68"
-LISTING_CACHE_SECONDS = 24 * 60 * 60
-_onepiece_groups_cache = {}
-_onepiece_links_cache = {}
 
 
 def _to_float(value):
@@ -133,109 +124,6 @@ def fetch_all_mtg_prices(min_price=1.0):
 
     return versions
 
-# ----- Pokémon (TCGdex) -----
-
-def _pokemon_label(key):
-    """Turn a TCGdex version name like "reverse-holofoil" into "Reverse Holofoil"."""
-    return " ".join(word.capitalize() for word in key.split("-"))
-
-
-def _pokemon_versions(card):
-    """Every TCGplayer price version of one Pokémon card."""
-    image = card.get("image")
-    base = {
-        "card_id": card["id"],
-        "name": card["name"],
-        "game": "pokemon",
-        "set_name": card.get("set", {}).get("name"),
-        "version": None,
-        "price_usd": None,
-        "image_url": f"{image}/high.webp" if image else None,
-        "listing_url": None,
-    }
-
-    tcgplayer = (card.get("pricing") or {}).get("tcgplayer") or {}
-    versions = []
-    for key, prices in tcgplayer.items():
-        if not isinstance(prices, dict):
-            continue
-        product_id = prices.get("productId")
-        versions.append({
-            **base,
-            "card_id": f"{card['id']}|{key}",
-            "version": _pokemon_label(key),
-            "price_usd": prices.get("marketPrice") or prices.get("midPrice"),
-            "listing_url": f"https://www.tcgplayer.com/product/{product_id}" if product_id else None,
-        })
-    return versions or [base]
-
-
-def _fetch_pokemon(tcgdex_id):
-    """The full TCGdex record for one card, or None."""
-    response = requests.get(f"{TCGDEX_URL}/{quote(tcgdex_id, safe='')}", headers=HEADERS, timeout=15)
-    return response.json() if response.status_code == 200 else None
-
-def _fetch_pokemon_quietly(tcgdex_id):
-    """Like _fetch_pokemon, but returns None instead of crashing if one request fails."""
-    try:
-        return _fetch_pokemon(tcgdex_id)
-    except requests.RequestException:
-        return None
-
-def get_pokemon_card(card_id):
-    """One Pokémon card version. Old IDs with no version use the first price found."""
-    card = _fetch_pokemon(card_id.split("|")[0])
-    if not card:
-        return None
-    versions = _pokemon_versions(card)
-    match = next((v for v in versions if v["card_id"] == card_id), versions[0])
-    return {**match, "card_id": card_id}
-
-
-def search_pokemon(query, limit=24):
-    """Pokémon cards matching a name, one result per version."""
-    response = requests.get(
-        TCGDEX_URL,
-        params={"name": query, "pagination:itemsPerPage": limit},
-        headers=HEADERS,
-        timeout=15,
-    )
-    response.raise_for_status()
-    ids = [c["id"] for c in response.json()]
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        cards = pool.map(_fetch_pokemon, ids)
-    return [version for card in cards if card for version in _pokemon_versions(card)]
-
-def fetch_all_pokemon_prices(min_price=1.0, newest_sets=10):
-    """Every Pokémon card version worth at least min_price, from TCGdex's newest sets."""
-    sets_response = requests.get(TCGDEX_SETS_URL, headers=HEADERS, timeout=30)
-    sets_response.raise_for_status()
-    newest = sets_response.json()[-newest_sets:]
-
-    card_ids = []
-    for card_set in newest:
-        response = requests.get(
-            f"{TCGDEX_SETS_URL}/{quote(card_set['id'], safe='')}", headers=HEADERS, timeout=30
-        )
-        if response.status_code != 200:
-            continue
-        card_ids += [c["id"] for c in response.json().get("cards", [])]
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        full_cards = list(pool.map(_fetch_pokemon_quietly, card_ids))
-
-    versions = []
-    for card in full_cards:
-        if not card:
-            continue
-        for version in _pokemon_versions(card):
-            if version["price_usd"] is not None and version["price_usd"] >= min_price:
-                versions.append(version)
-
-    return versions
-
-
 # ----- Any game from TCGplayer, through TCGCSV -----
 
 
@@ -315,10 +203,31 @@ def fetch_all_yugioh_prices(min_price=1.0):
     return fetch_all_tcgcsv_prices("yugioh", min_price)
 
 
+# ----- Pokémon (TCGplayer data, through TCGCSV) -----
+
+POKEMON_CATEGORY = 3
+
+
+def get_pokemon_card(card_id):
+    """One Pokémon card printing, by its Foilbeat ID, like "42382|Holofoil"."""
+    return get_tcgcsv_card("pokemon", card_id)
+
+
+def search_pokemon(query):
+    """Pokémon cards whose name or number matches, one result per printing."""
+    return search_tcgcsv("pokemon", query)
+
+
+def fetch_all_pokemon_prices(min_price=1.0):
+    """Every Pokémon card printing worth at least min_price."""
+    return fetch_all_tcgcsv_prices("pokemon", min_price)
+
+
 # Games whose cards come from TCGplayer through TCGCSV: game -> TCGplayer category
 TCGCSV_GAMES = {
     "onepiece": ONEPIECE_CATEGORY,
     "yugioh": YUGIOH_CATEGORY,
+    "pokemon": POKEMON_CATEGORY,
 }
 
 
