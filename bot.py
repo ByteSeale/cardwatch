@@ -19,7 +19,7 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 
 intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
-# The daily market price job runs at 08:00 UTC, which is 3 a.m. Eastern.
+# The daily market price job runs at 11:00 UTC, which is 6 a.m. Eastern (7 a.m. in summer).
 DAILY_RUN_TIME = datetime.time(hour=11, minute=0, tzinfo=datetime.timezone.utc)
 
 GAME_CHOICES = [
@@ -47,7 +47,7 @@ async def on_ready():
         check_prices.start()
     if not save_daily_market_prices.is_running():
         save_daily_market_prices.start()
-        today = datetime.datetime.now(datetime.timezone.utc).date()
+    today = datetime.datetime.now(datetime.timezone.utc).date()
     if not await run_blocking(db.has_daily_prices, today):
         print("Daily prices: nothing saved for today yet, running the job now")
         asyncio.create_task(save_daily_market_prices())    

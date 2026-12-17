@@ -243,7 +243,7 @@ def start_background_loading(download=False):
 
 def price_note(game):
     """A short note about how often a game's prices update, or None if it needs none."""
-    if game in TCGCSV_GAMES:
+    if game == "mtg" or game in TCGCSV_GAMES:
         return "Prices for this game update once a day."
     return None
 
