@@ -27,6 +27,7 @@
 - `/track` and `/untrack` manage the same watchlist as the website.
 - `/watchlist` and `/history` show your cards and their recent prices.
 - A background price check sends you a DM when a tracked card drops past your alert amount.
+- `/recap` turns on a weekly DM with your watchlist's value and its biggest drops and rises.
 
 ## Screenshots
 
@@ -87,7 +88,6 @@ TCGCSV publishes new prices once a day. The bot checks for a new release every 3
 - Drops: opt-in alerts for new set releases and special products
 - A browser extension for price lookups and alerts
 - Rate limiting and automated tests
-- A weekly watchlist recap from the Discord bot
 
 ## About this repository
 

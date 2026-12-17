@@ -97,6 +97,14 @@ def init_db():
                 cards JSONB NOT NULL
             )
         """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS weekly_recaps (
+                user_id TEXT PRIMARY KEY,
+                last_sent DATE
+            )
+        """)
+
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS set_name TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS version TEXT")
@@ -540,13 +548,76 @@ def save_game(game, updated, cards):
             (game, updated, Jsonb(cards)),
         )
 
+def start_recap(user_id):
+    """Sign a person up for the weekly recap. Returns False if they already were."""
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO weekly_recaps (user_id)
+            VALUES (%s)
+            ON CONFLICT (user_id) DO NOTHING
+            RETURNING user_id
+            """,
+            (str(user_id),),
+        ).fetchone()
+        return row is not None
+
+
+def stop_recap(user_id):
+    """Stop a person's weekly recap. Returns False if they weren't signed up."""
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM weekly_recaps WHERE user_id = %s", (str(user_id),))
+        return cur.rowcount > 0
+
+
+def get_recap_cards(user_id, days=7):
+    """One person's watchlist, with each card's price now and its first price this week."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT
+                t.card_name, t.version, t.last_price AS now_price,
+                (
+                    SELECT h.price_usd FROM price_history AS h
+                    WHERE h.game = t.game
+                    AND h.card_id = t.card_id
+                    AND h.price_usd IS NOT NULL
+                    AND h.recorded_at >= now() - make_interval(days => %s)
+                    ORDER BY h.recorded_at
+                    LIMIT 1
+                ) AS old_price
+            FROM tracked_cards AS t
+            WHERE t.user_id = %s
+            AND t.last_price IS NOT NULL
+            """,
+            (days, str(user_id)),
+        ).fetchall()
+
+def get_recap_users(today):
+    """Everyone signed up for the weekly recap who hasn't been sent today's yet."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT user_id FROM weekly_recaps WHERE last_sent IS NULL OR last_sent < %s",
+            (today,),
+        ).fetchall()
+        return [row["user_id"] for row in rows]
+
+
+def mark_recap_sent(user_id, today):
+    """Remember that a person got today's recap, so a restart can't send it twice."""
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE weekly_recaps SET last_sent = %s WHERE user_id = %s",
+            (today, str(user_id)),
+        )
+
 
 def delete_user_data(user_id):
     """Remove everything Foilbeat stores about one person: their watchlist and share link."""
     with get_connection() as conn:
         conn.execute("DELETE FROM tracked_cards WHERE user_id = %s", (str(user_id),))
         conn.execute("DELETE FROM watchlist_shares WHERE user_id = %s", (str(user_id),))
-
+        conn.execute("DELETE FROM weekly_recaps WHERE user_id = %s", (str(user_id),))
 
 if __name__ == "__main__":
     init_db()

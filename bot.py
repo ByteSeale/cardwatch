@@ -1,6 +1,7 @@
 import os
 import asyncio
 import datetime
+from zoneinfo import ZoneInfo
 
 import discord
 from discord import app_commands
@@ -21,6 +22,7 @@ intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
 # The daily market price job runs at 11:00 UTC, which is 6 a.m. Eastern (7 a.m. in summer).
 DAILY_RUN_TIME = datetime.time(hour=11, minute=0, tzinfo=datetime.timezone.utc)
+RECAP_TIME = datetime.time(hour=18, tzinfo=ZoneInfo("America/New_York"))
 
 GAME_CHOICES = [
     app_commands.Choice(name="Magic: The Gathering", value="mtg"),
@@ -53,6 +55,8 @@ async def on_ready():
         check_prices.start()
     if not save_daily_market_prices.is_running():
         save_daily_market_prices.start()
+    if not send_weekly_recaps.is_running():
+        send_weekly_recaps.start()    
     today = datetime.datetime.now(datetime.timezone.utc).date()
     if not await run_blocking(db.has_daily_prices, today):
         print("Daily prices: nothing saved for today yet, running the job now")
@@ -146,6 +150,23 @@ async def save_daily_market_prices():
     except Exception as err:
         print(f"Daily prices clean-up failed: {err}")
 
+@tasks.loop(time=RECAP_TIME)
+async def send_weekly_recaps():
+    """Runs every day at 6 p.m. Eastern, but only sends on Sundays."""
+    today = datetime.datetime.now(RECAP_TIME.tzinfo).date()
+    if today.weekday() != 6:
+        return
+
+    for user_id in await run_blocking(db.get_recap_users, today):
+        try:
+            cards = await run_blocking(db.get_recap_cards, user_id)
+            if cards:
+                user = await bot.fetch_user(int(user_id))
+                await user.send(embed=make_recap(cards))
+            await run_blocking(db.mark_recap_sent, user_id, today)
+        except Exception as err:
+            print(f"Weekly recap failed for {user_id}: {err}")
+        await asyncio.sleep(1)
 
 async def card_name_autocomplete(interaction: discord.Interaction, current: str):
     game = interaction.namespace.game
@@ -477,6 +498,67 @@ async def add_to_watchlist(user_id, card, threshold=1.0, rises=False):
         message += f"\n-# {note}"
     return message
 
+
+def find_moves(cards):
+    """Every card whose price changed this week, as (change, card), biggest drop first."""
+    moves = []
+    for card in cards:
+        if card["old_price"] is None:
+            continue
+        change = round(card["now_price"] - card["old_price"], 2)
+        if change != 0:
+            moves.append((change, card))
+    moves.sort(key=lambda move: move[0])
+    return moves
+
+
+def recap_line(change, card):
+    """One card in the recap, like "**Liliana Vess (Foil)** · -$2.10 (now $14.00)"."""
+    sign = "+" if change > 0 else "-"
+    label = card_label(card["card_name"], card["version"])
+    return f"**{label}** · {sign}${abs(change):,.2f} (now ${card['now_price']:,.2f})"
+
+
+def make_recap(cards):
+    """The weekly recap message for one person's watchlist."""
+    moves = find_moves(cards)
+    total = sum(card["now_price"] for card in cards)
+    week_change = round(sum(change for change, card in moves), 2)
+    direction = "up" if week_change > 0 else "down"
+
+    embed = discord.Embed(
+        title="Your weekly Foilbeat recap",
+        description=f"Your watchlist is worth **${total:,.2f}**, {direction} ${abs(week_change):,.2f} this week.",
+        color=discord.Color.purple(),
+    )
+    if week_change == 0:
+        embed.description = f"Your watchlist is worth **${total:,.2f}**, the same as last week."
+
+    drops = [recap_line(*move) for move in moves[:3] if move[0] < 0]
+    rises = [recap_line(*move) for move in moves[::-1][:3] if move[0] > 0]
+    if drops:
+        embed.add_field(name="Biggest drops", value="\n".join(drops), inline=False)
+    if rises:
+        embed.add_field(name="Biggest rises", value="\n".join(rises), inline=False)
+    embed.set_footer(text="Turn this off any time with /recap")
+    return embed
+
+
+@bot.tree.command(name="recap", description="Turn your weekly watchlist recap on or off")
+@app_commands.describe(on="True to get a DM every Sunday, False to stop")
+async def recap(interaction: discord.Interaction, on: bool):
+    await interaction.response.defer(ephemeral=True)
+
+    if on:
+        changed = await run_blocking(db.start_recap, interaction.user.id)
+        message = "Your weekly recap is on. I'll DM you every Sunday at 6 p.m. ET."
+    else:
+        changed = await run_blocking(db.stop_recap, interaction.user.id)
+        message = "Your weekly recap is off."
+
+    if not changed:
+        message = f"Your weekly recap was already {'on' if on else 'off'}."
+    await interaction.followup.send(message)
 
 @bot.tree.command(name="history", description="Show recent prices for a card you're tracking")
 @app_commands.describe(game="Which trading card game", name="The card's name")
