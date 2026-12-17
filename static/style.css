@@ -1222,6 +1222,57 @@ select:focus {
   }
 }
 
+/* ===== Discord commands ===== */
+.commands {
+  margin-top: 3rem;
+}
+
+.commands h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.commands .section-intro {
+  margin: 0.25rem 0 1.25rem;
+  color: var(--text-muted);
+}
+
+.command-list {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.command-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 1rem 0;
+}
+
+.command-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.command-list code {
+  min-width: 7.5rem;
+  padding: 0.3rem 0.7rem;
+  background: rgba(88, 101, 242, 0.18);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.command-list p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
 /* ===== Versions and listing links ===== */
 .version-badge {
   align-self: flex-start;

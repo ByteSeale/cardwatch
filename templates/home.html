@@ -114,6 +114,33 @@
     </section>
   {% endif %}
 
+    <section class="commands">
+    <h2>Use it right in Discord</h2>
+    <p class="section-intro">Add Foilbeat to your server, then type any of these.</p>
+    <ul class="command-list">
+      <li>
+        <code>/price</code>
+        <p>Look up what a card costs right now.</p>
+      </li>
+      <li>
+        <code>/track</code>
+        <p>Add a card to your watchlist and choose how big a drop to hear about.</p>
+      </li>
+      <li>
+        <code>/watchlist</code>
+        <p>See every card you're tracking.</p>
+      </li>
+      <li>
+        <code>/history</code>
+        <p>See recent prices for a card you track.</p>
+      </li>
+      <li>
+        <code>/untrack</code>
+        <p>Pick cards to stop tracking.</p>
+      </li>
+    </ul>
+  </section>
+
   {% if not user %}
     <section class="how-it-works">
       <h2>How it works</h2>
@@ -131,7 +158,7 @@
         <li>
           <span class="step-number">3</span>
           <h3>Get alerted</h3>
-          <p>Foilbeat checks prices every 30 minutes and messages you on Discord.</p>
+            <p>Foilbeat checks for new prices every day and messages you on Discord when one drops.</p>
         </li>
       </ol>
     </section>
