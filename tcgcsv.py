@@ -116,12 +116,15 @@ def refresh_game(category_id, game, download=False):
     with _lock:
         saved_updated = db.get_saved_game_updated(game)
         loaded_updated = _games[game][0] if game in _games else None
+        # The database has newer prices than what we have loaded, so we replace the cards.
         if saved_updated and saved_updated != loaded_updated:
             _games[game] = db.load_saved_game(game)
 
+        # Only the bot downloads. If the website did too, we could exceed TCGCSV's request limit.
         if not download:
             return
 
+        # Check the date first, so we don't use 1,800 requests when nothing has changed.
         newest = _last_updated()
         if newest != saved_updated:
             cards = _download_game(category_id, game)
