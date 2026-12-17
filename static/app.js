@@ -144,6 +144,36 @@ if (themeToggle) {
   });
 }
 
+
+// Card pictures that fail to load (a broken link, or the image was removed) get swapped
+// for the same "No image" placeholder as cards that never had a picture.
+// Only card pictures are swapped: they're the images with a card name as their alt text.
+function showNoImage(img) {
+  if (!img.alt || img.dataset.noImage) {
+    return;
+  }
+  img.dataset.noImage = "yes";
+  const placeholder = document.createElement("div");
+  placeholder.className = `${img.className} card-placeholder`.trim();
+  placeholder.textContent = "No image";
+  img.replaceWith(placeholder);
+}
+
+// "error" events don't bubble up, so listen in the capture phase (the "true") to hear them all.
+document.addEventListener("error", (event) => {
+  if (event.target.tagName === "IMG") {
+    showNoImage(event.target);
+  }
+}, true);
+
+// Pictures that already failed before this script ran.
+document.querySelectorAll("img").forEach((img) => {
+  if (img.complete && img.naturalWidth === 0) {
+    showNoImage(img);
+  }
+});
+
+
 // Price drops carousel: glides on its own and loops forever. It pauses while
 // you point at it or tab into it, and when you press pause. People who turned on
 // "reduce motion" start paused, and can press play if they want it.

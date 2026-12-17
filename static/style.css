@@ -413,12 +413,23 @@ button.danger:hover {
 
 .card-placeholder {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   background: var(--bg);
   border: 2px dashed var(--border);
   color: var(--text-muted);
   font-weight: 600;
+}
+
+/* The Foilbeat logo above the "No image" text. The path is relative to this file, so it finds static/logo.png. */
+.card-placeholder::before {
+  content: "";
+  width: 45%;
+  aspect-ratio: 1;
+  background: url("logo.png") center / contain no-repeat;
+  opacity: 0.6;
 }
 
 .card-link {
@@ -954,6 +965,7 @@ select:focus {
 
 .drop-card {
   flex: 0 0 170px;
+  min-width: 0;
 }
 
 .drop-link {

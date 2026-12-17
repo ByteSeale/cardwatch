@@ -101,7 +101,7 @@
               {% if card.image_url %}
                 <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
               {% else %}
-                <div class="card-placeholder">No image yet</div>
+                <div class="card-placeholder">No image</div>
               {% endif %}
               <span class="drop-pct">▼ {{ "%.0f"|format(card.change_pct|abs) }}%</span>
               <span class="drop-name">{{ card.card_name }}</span>
