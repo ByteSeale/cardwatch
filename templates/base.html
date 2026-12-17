@@ -20,12 +20,13 @@
           <span>Foilbeat</span>
         </a>
 
-                <nav class="main-links" aria-label="Pages">
+        <nav class="main-links" id="main-links" aria-label="Pages">
           <a href="{{ url_for('home') }}#price-drops">Price drops</a>
           <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Find a card</a>
           {% if user %}
             <a href="{{ url_for('watchlist') }}" {% if request.endpoint == 'watchlist' %}aria-current="page"{% endif %}>My watchlist</a>
           {% endif %}
+          <a class="mobile-only" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">Add to Discord ↗</a>
         </nav>
 
 
@@ -59,8 +60,10 @@
               </div>
             </details>
           {% else %}
-            <a class="button" href="{{ url_for('login') }}">Log in with Discord</a>
+            <a class="button" href="{{ url_for('login') }}">Log in<span class="hide-on-phone"> with Discord</span></a>
           {% endif %}
+                    <button type="button" class="menu-toggle" id="menu-toggle"
+                  aria-controls="main-links" aria-expanded="false" aria-label="Menu">☰</button>
         </nav>
       </div>
     </header>

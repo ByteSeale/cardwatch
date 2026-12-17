@@ -335,3 +335,41 @@ if (siteHeader && !calmMotion) {
     startGliding();
   });
 }
+
+
+// Phone menu: the ☰ button opens and closes the page links.
+const menuToggle = document.getElementById("menu-toggle");
+
+if (menuToggle) {
+  const header = menuToggle.closest(".site-header");
+
+  function setMenu(open) {
+    header.classList.toggle("menu-open", open);
+    menuToggle.setAttribute("aria-expanded", String(open));
+    menuToggle.textContent = open ? "✕" : "☰";
+  }
+
+  menuToggle.addEventListener("click", () => {
+    setMenu(!header.classList.contains("menu-open"));
+  });
+
+  // Close it after picking a link, when tapping anywhere outside the header, or with Esc.
+  document.getElementById("main-links").addEventListener("click", (event) => {
+    if (event.target.closest("a")) {
+      setMenu(false);
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!header.contains(event.target)) {
+      setMenu(false);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && header.classList.contains("menu-open")) {
+      setMenu(false);
+      menuToggle.focus();
+    }
+  });
+}
