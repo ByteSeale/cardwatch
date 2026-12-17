@@ -48,7 +48,7 @@
           {% endif %}
 
           <h2>{{ result.name }}</h2>
-          <p class="meta">{{ result.set_name or "Unknown set" }}</p>
+          <p class="meta">{{ result.set_name or "Unknown set" }}{% if result.number %} #{{ result.number }}{% endif %}</p>
           {% if result.version %}
             <p class="version-badge">{{ result.version }}</p>
           {% endif %}
