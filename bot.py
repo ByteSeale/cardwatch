@@ -386,5 +386,6 @@ async def history(interaction: discord.Interaction, game: app_commands.Choice[st
 
 
 if __name__ == "__main__":
-    start_background_loading()
+    db.init_db()
+    start_background_loading(download=True)
     bot.run(TOKEN)

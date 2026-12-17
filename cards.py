@@ -231,10 +231,11 @@ TCGCSV_GAMES = {
 }
 
 
-def start_background_loading():
-    """Load every TCGCSV game's cards in the background, and keep them fresh."""
+def start_background_loading(download=False):
+    """Load every TCGCSV game's cards in the background, and keep them fresh.
+    Only the bot downloads from TCGCSV. The website reads what the bot saved."""
     for game, category_id in TCGCSV_GAMES.items():
-        tcgcsv.keep_loaded(category_id, game)
+        tcgcsv.keep_loaded(category_id, game, download)
 
 
 # ----- One entry point for every game -----

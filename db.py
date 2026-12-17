@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 load_dotenv()
@@ -87,6 +88,13 @@ def init_db():
                 image_url TEXT,
                 listing_url TEXT,
                 PRIMARY KEY (game, card_id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS saved_games (
+                game TEXT PRIMARY KEY,
+                updated TEXT NOT NULL,
+                cards JSONB NOT NULL
             )
         """)
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
@@ -500,6 +508,37 @@ def get_listing_url(game, card_id):
             (game, card_id, game, card_id),
         ).fetchone()
         return row["listing_url"] if row else None
+
+
+def get_saved_game_updated(game):
+    """When TCGCSV published the cards saved for one game, or None if nothing is saved yet."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT updated FROM saved_games WHERE game = %s", (game,)).fetchone()
+        return row["updated"] if row else None
+
+
+def load_saved_game(game):
+    """One game's saved cards, as (updated, cards), or None if nothing is saved yet."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT updated, cards FROM saved_games WHERE game = %s", (game,)
+        ).fetchone()
+        return (row["updated"], row["cards"]) if row else None
+
+
+def save_game(game, updated, cards):
+    """Save every card in one game, replacing what was saved before."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO saved_games (game, updated, cards)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (game) DO UPDATE
+            SET updated = EXCLUDED.updated,
+                cards = EXCLUDED.cards
+            """,
+            (game, updated, Jsonb(cards)),
+        )
 
 
 def delete_user_data(user_id):

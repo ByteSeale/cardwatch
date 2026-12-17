@@ -4,18 +4,24 @@ import time
 
 import requests
 
+import db
+
 TCGCSV_URL = "https://tcgcsv.com/tcgplayer"
+LAST_UPDATED_URL = "https://tcgcsv.com/last-updated.txt"
 HEADERS = {
     "User-Agent": "Foilbeat/0.3 (Discord bot; github.com/ByteSeale/Foilbeat)",
     "Accept": "application/json",
 }
-CACHE_SECONDS = 24 * 60 * 60
+REQUEST_GAP = 0.1  # seconds to wait before each request, as TCGCSV asks
+MAX_FAILED_SETS = 10  # give up on a download after this many sets fail
 
-_games = {}
+_games = {}  # each game's (updated, cards)
+_lock = threading.Lock()  # only one game loads at a time
 
 
 def _get_results(path):
     """Download one TCGCSV list, like "68/groups". Not saved: only finished cards are kept."""
+    time.sleep(REQUEST_GAP)
     response = requests.get(f"{TCGCSV_URL}/{path}", headers=HEADERS, timeout=30)
     response.raise_for_status()
     return response.json().get("results", [])
@@ -78,22 +84,57 @@ def get_set_cards(category_id, game, group):
 
     return cards
 
-def get_all_cards(category_id, game, fresh=False):
-    """Every single card in one TCGplayer game, across all of its sets.
-    Remembered for a day. fresh=True downloads everything again anyway."""
-    saved = _games.get(game)
-    if saved and not fresh and time.time() - saved[0] < CACHE_SECONDS:
-        return saved[1]
 
+def _last_updated():
+    """When TCGCSV last published new prices. It does this once a day, around 20:00 UTC."""
+    response = requests.get(LAST_UPDATED_URL, headers=HEADERS, timeout=30)
+    response.raise_for_status()
+    return response.text.strip()
+
+
+def _download_game(category_id, game):
+    """Download every card in one game. A set that fails keeps the cards it had before."""
     cards = []
+    failed = 0
     for group in _get_results(f"{category_id}/groups"):
         try:
             cards += get_set_cards(category_id, game, group)
-        except requests.RequestException:
-            continue
+        except requests.RequestException as err:
+            failed += 1
+            if failed > MAX_FAILED_SETS:
+                raise RuntimeError("too many sets failed, keeping the saved cards") from err
+            cards += [c for c in loaded_cards(game) if c["set_name"] == group["name"]]
 
-    _games[game] = (time.time(), cards)
+    if not cards:
+        raise RuntimeError("TCGCSV sent no cards, keeping the saved ones")
     return cards
+
+
+def refresh_game(category_id, game, download=False):
+    """Bring one game's cards up to date from the database. With download=True, also
+    download them from TCGCSV, but only if it has published something new."""
+    with _lock:
+        saved_updated = db.get_saved_game_updated(game)
+        loaded_updated = _games[game][0] if game in _games else None
+        if saved_updated and saved_updated != loaded_updated:
+            _games[game] = db.load_saved_game(game)
+
+        if not download:
+            return
+
+        newest = _last_updated()
+        if newest != saved_updated:
+            cards = _download_game(category_id, game)
+            db.save_game(game, newest, cards)
+            _games[game] = (newest, cards)
+            print(f"TCGCSV: downloaded {len(cards)} {game} cards, published {newest}")
+
+
+def get_all_cards(category_id, game):
+    """Every single card in one game. Waits for the first load if it isn't finished yet."""
+    if game not in _games:
+        refresh_game(category_id, game, download=True)
+    return loaded_cards(game)
 
 
 def loaded_cards(game):
@@ -102,16 +143,18 @@ def loaded_cards(game):
     return saved[1] if saved else []
 
 
-def keep_loaded(category_id, game):
-    """Load a game's cards now, in the background, and reload them every 23 hours,
+def keep_loaded(category_id, game, download=False):
+    """Load a game's cards now, in the background, then check for newer ones every 30 minutes,
     so nobody ever waits for TCGplayer."""
-    def reload_forever():
+    def check_forever():
         while True:
             try:
-                get_all_cards(category_id, game, fresh=True)
-            
+                refresh_game(category_id, game, download)
             except Exception as err:
                 print(f"TCGCSV load failed for {game}: {err}")
-            time.sleep(23 * 60 * 60)
 
-    threading.Thread(target=reload_forever, daemon=True).start()
+            # The website checks every minute until the bot has saved the first cards.
+            waiting_for_bot = not download and game not in _games
+            time.sleep(60 if waiting_for_bot else 30 * 60)
+
+    threading.Thread(target=check_forever, daemon=True).start()
