@@ -380,17 +380,24 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
     with get_connection() as conn:
         return conn.execute(
             """
-            WITH latest AS (
-                SELECT game, card_id, price_usd AS now_price FROM daily_prices
-                WHERE price_date = (SELECT MAX(price_date) FROM daily_prices)
+            WITH newest AS (
+                SELECT game, MAX(price_date) AS newest_date
+                FROM daily_prices
+                GROUP BY game
+            ),
+            latest AS (
+                SELECT p.game, p.card_id, p.price_usd AS now_price
+                FROM daily_prices AS p
+                JOIN newest AS n ON n.game = p.game AND n.newest_date = p.price_date
             ),
             earlier AS (
-                SELECT DISTINCT ON (game, card_id)
-                    game, card_id, price_usd AS old_price
-                FROM daily_prices
-                WHERE price_date < (SELECT MAX(price_date) FROM daily_prices)
-                AND price_date >= (SELECT MAX(price_date) FROM daily_prices) - %s
-                ORDER BY game, card_id, price_date
+                SELECT DISTINCT ON (p.game, p.card_id)
+                    p.game, p.card_id, p.price_usd AS old_price
+                FROM daily_prices AS p
+                JOIN newest AS n ON n.game = p.game
+                WHERE p.price_date < n.newest_date
+                AND p.price_date >= n.newest_date - %s
+                ORDER BY p.game, p.card_id, p.price_date
             )
             SELECT
                 d.game, d.card_id, d.card_name, d.set_name, d.version,
