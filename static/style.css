@@ -1275,6 +1275,8 @@ select:focus {
   align-items: center;
   gap: 0.5rem 1.25rem;
   padding: 1rem 0;
+  opacity: 0.74;
+  transition: opacity 0.4s;
 }
 
 .command-list li + li {
@@ -1284,7 +1286,8 @@ select:focus {
 .command-list code {
   min-width: 7.5rem;
   padding: 0.3rem 0.7rem;
-  background: rgba(88, 101, 242, 0.18);
+  background: rgba(242, 193, 78, 0.16);
+  color :var(--gold-ink);
   border-radius: 6px;
   font-size: 0.95rem;
   font-weight: 700;
@@ -1294,7 +1297,81 @@ select:focus {
   flex: 1 1 14rem;
   margin: 0;
 }
+.command-list li.is-active {
+  opacity: 1;
+}
 
+.command-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1.5rem;
+}
+
+.command-previews {
+  display: grid;
+  align-items: center;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.command-preview {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.command-preview.is-active {
+  opacity: 1;
+}
+
+.preview-caption {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.preview-message {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1.1rem;
+  background: #313338;
+  color: #dbdee1;
+  border-radius: 10px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.9rem;
+}
+
+.preview-message .discord-toast-body {
+  flex: 1;
+}
+
+.preview-embed {
+  padding: 0.75rem 1rem;
+  background: #2b2d31;
+  border-left: 4px solid var(--gold);
+  border-radius: 4px;
+}
+
+.preview-embed p {
+  margin: 0.35rem 0 0;
+}
+
+.preview-menu {
+  margin: 0.6rem 0 0;
+  padding: 0.45rem 0.9rem;
+  background: #1e1f22;
+  border-radius: 6px;
+  color: #949ba4;
+}
+
+@media (max-width: 800px) {
+  .command-layout {
+    grid-template-columns: 1fr;
+  }
+}
 /* ===== Versions and listing links ===== */
 .version-badge {
   align-self: flex-start;

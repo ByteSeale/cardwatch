@@ -116,41 +116,38 @@
 
     <section class="commands">
     <h2>Use it right in Discord</h2>
-    <p class="section-intro">Add Foilbeat to your server, then type any of these.</p>
-    <ul class="command-list">
-            <li>
-        <code>/search</code>
-        <p>Browse every match with its price, then pick one to track.</p>
-      </li>
-      <li>
-        <code>/price</code>
-        <p>Look up what a card costs right now.</p>
-      </li>
-      <li>
-        <code>/track</code>
-        <p>Add a card to your watchlist and choose how big a drop to hear about.</p>
-      </li>
-      <li>
-        <code>/watchlist</code>
-        <p>See every card you're tracking.</p>
-      </li>
-      <li>
-        <code>/history</code>
-        <p>See recent prices for a card you track.</p>
-      </li>
-      <li>
-        <code>/recap</code>
-        <p>Get a summary of your watchlist every Sunday.</p>
-      </li>
-      <li>
-        <code>/untrack</code>
-        <p>Pick cards to stop tracking.</p>
-      </li>
-      <li>
-        <code>/untrack</code>
-        <p>Pick cards to stop tracking.</p>
-      </li>
-    </ul>
+    <p class="section-intro">Add Foilbeat to your server, then type any of these.</p>    <div class="command-layout">
+      <ul class="command-list">
+        {% for command in commands %}
+          <li {% if loop.first %}class="is-active"{% endif %}>
+            <code>{{ command.name }}</code>
+            <p>{{ command.text }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="command-previews" aria-hidden="true">
+        {% for command in commands %}
+          <div class="command-preview {% if loop.first %}is-active{% endif %}">
+            <p class="preview-caption">{{ command.name }} in Discord</p>
+            <div class="preview-message">
+              <img class="discord-toast-avatar" src="{{ url_for('static', filename='logo.png', v=asset_version) }}" alt="">
+              <div class="discord-toast-body">
+                <p class="discord-toast-meta">
+                  <span class="discord-toast-name">Foilbeat</span>
+                  <span class="discord-toast-tag">APP</span>
+                </p>
+                <div class="preview-embed">
+                  <strong>{{ command.title }}</strong>
+                  {% for line in command.lines %}<p>{{ line }}</p>{% endfor %}
+                </div>
+                {% if command.menu %}<p class="preview-menu">{{ command.menu }}</p>{% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
   </section>
 
   {% if not user %}

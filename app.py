@@ -18,6 +18,7 @@ import db
 from cards import (
     get_cached_card, get_card_by_id, price_note, search_printings, start_background_loading,
 )
+from discord_commands import COMMANDS
 
 load_dotenv()
 
@@ -261,6 +262,7 @@ def home():
         "home.html",
         popular_groups=group_by_game(popular),
         drops=drops,
+        commands=COMMANDS,
         hero_cards=hero_cards,
         game_names=GAME_NAMES,
         stats=stats,

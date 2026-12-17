@@ -373,3 +373,35 @@ if (menuToggle) {
     }
   });
 }
+
+//Discord commands: shows an example of each in turn or when clicked on.
+const commandItems = document.querySelectorAll(".command-list li");
+const commandPreviews = document.querySelectorAll(".command-preview");
+
+if (commandItems.length) {
+    const commandLayout = document.querySelector(".command-layout");
+    let current = 0;
+    let paused = false;
+
+    function showCommand(number) {
+      current = number;
+      commandItems.forEach((item, i) => item.classList.toggle ("is-active", i === number));
+      commandPreviews.forEach((preview, i) => preview.classList.toggle("is-active", i === number));
+  
+    }
+  commandItems.forEach((item, i) => {
+    item.addEventListener("pointerenter", () => showCommand(i));
+    item.addEventListener("click", () => showCommand(i));
+  });
+
+  commandLayout.addEventListener("pointerenter", () => { paused = true; });
+  commandLayout.addEventListener("pointerleave", () => { paused = false; });
+
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setInterval(() => {
+      if (!paused) {
+        showCommand((current + 1) % commandItems.length);
+      }
+    }, 5000);
+  }
+}
