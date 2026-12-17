@@ -105,6 +105,13 @@ def init_db():
             )
         """)
 
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS bot_settings (
+                name TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """)
+
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS image_url TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS set_name TEXT")
         conn.execute("ALTER TABLE tracked_cards ADD COLUMN IF NOT EXISTS version TEXT")
@@ -609,6 +616,26 @@ def mark_recap_sent(user_id, today):
         conn.execute(
             "UPDATE weekly_recaps SET last_sent = %s WHERE user_id = %s",
             (today, str(user_id)),
+        )
+
+
+def get_bot_setting(name):
+    """One value the bot saved for itself, or None if it hasn't saved it yet."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT value FROM bot_settings WHERE name = %s", (name,)).fetchone()
+        return row["value"] if row else None
+
+
+def save_bot_setting(name, value):
+    """Save one value for the bot, replacing the old one."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_settings (name, value)
+            VALUES (%s, %s)
+            ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value
+            """,
+            (name, value),
         )
 
 

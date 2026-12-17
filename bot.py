@@ -1,6 +1,10 @@
 import os
 import asyncio
 import datetime
+import hashlib
+import json
+import sys
+import time
 from zoneinfo import ZoneInfo
 
 import discord
@@ -22,6 +26,7 @@ intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
 # The daily market price job runs at 11:00 UTC, which is 6 a.m. Eastern (7 a.m. in summer).
 DAILY_RUN_TIME = datetime.time(hour=11, minute=0, tzinfo=datetime.timezone.utc)
+LOGIN_RETRY_SECONDS = 30 * 60
 RECAP_TIME = datetime.time(hour=18, tzinfo=ZoneInfo("America/New_York"))
 
 GAME_CHOICES = [
@@ -47,10 +52,27 @@ async def run_blocking(func, *args, **kwargs):
     return await asyncio.to_thread(func, *args, **kwargs)
 
 
+async def sync_commands():
+    """Send Discord the command list, but only if a command changed since last time.
+    Sending it on every restart uses up Discord's request limit for nothing."""
+    commands_now = [command.to_dict(bot.tree) for command in bot.tree.get_commands()]
+    text = json.dumps(commands_now, sort_keys=True, default=str)
+    fingerprint = hashlib.sha256(text.encode()).hexdigest()
+
+    if await run_blocking(db.get_bot_setting, "commands") == fingerprint:
+        return
+    await bot.tree.sync()
+    await run_blocking(db.save_bot_setting, "commands", fingerprint)
+    print("Commands changed, so the new list was sent to Discord")
+
+
 @bot.event
 async def on_ready():
     await run_blocking(db.init_db)
-    await bot.tree.sync()
+    try:
+        await sync_commands()
+    except discord.HTTPException as err:
+        print(f"Couldn't send the command list to Discord (status {err.status})")
     if not check_prices.is_running():
         check_prices.start()
     if not save_daily_market_prices.is_running():
@@ -154,7 +176,7 @@ async def save_daily_market_prices():
 async def send_weekly_recaps():
     """Runs every day at 6 p.m. Eastern, but only sends on Sundays."""
     today = datetime.datetime.now(RECAP_TIME.tzinfo).date()
-    # The timer runs every day, except Sunday.
+    # The timer runs every day, but we only send on Sundays.
     if today.weekday() != 6:
         return
 
@@ -597,7 +619,19 @@ async def history(interaction: discord.Interaction, game: app_commands.Choice[st
     await interaction.followup.send(embed=embed)
 
 
+def run_bot():
+    """Log in and run. If Discord refuses the login, wait and start over instead of crashing,
+    because trying again right away only makes a rate limit last longer."""
+    try:
+        bot.run(TOKEN)
+    except discord.HTTPException as err:
+        minutes = LOGIN_RETRY_SECONDS // 60
+        print(f"Discord refused the login (status {err.status}). Trying again in {minutes} minutes.", flush=True)
+        time.sleep(LOGIN_RETRY_SECONDS)
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
 if __name__ == "__main__":
     db.init_db()
     start_background_loading(download=True)
-    bot.run(TOKEN)
+    run_bot()
