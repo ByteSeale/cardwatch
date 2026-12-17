@@ -1,6 +1,6 @@
 # Foilbeat
 
-**Know when your cards move.** Foilbeat tracks trading card prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh! and One Piece, and alerts you on Discord when a price changes.
+**Know when your cards move.** Foilbeat tracks trading card prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh! and One Piece, and alerts you on Discord when a price drops.
 
 **Live site:** [foilbeat.com](https://foilbeat.com)
 
@@ -12,18 +12,21 @@
 - **Log in with Discord.** No new account or password needed.
 - **Search all four games** and track the exact version of a card: foil or non-foil for Magic, holo or reverse holo for Pokémon, rarity for Yu-Gi-Oh!, and alternate arts for One Piece.
 - **Personal watchlist** with card images, current prices, links to each card's listing, and the watchlist grouped by game.
-- **Card pages** with price history in your own time zone. Price increases are shown in red and drops in green.
+- **Card pages** with a price graph and price history in your own time zone. Price increases are shown in red and drops in green.
 - **Custom price alerts.** Choose how big a move matters to you for each card.
 - **Share your watchlist** with a private link that can expire after 1, 7 or 30 days. Alert amounts stay private.
 - **Bulk remove** and a custom confirmation dialog.
-- **Home page dashboard** showing your watchlist value, your biggest mover of the day, and the most-watched cards on Foilbeat.
+- **Price drops carousel** with the biggest drops over the last 3 days, across all four games.
+- **Home page dashboard** showing your watchlist value and your biggest mover of the day.
 - **Delete my data** removes everything Foilbeat stores about you in one click.
+- **Dark and light mode** with a toggle. The site starts in dark mode.
 
 ### Discord bot
+- `/search` shows every match in pages, with prices and collector numbers, and lets you track a card right from the results.
 - `/price` looks up a card's current price, with autocomplete for every printing and version.
 - `/track` and `/untrack` manage the same watchlist as the website.
 - `/watchlist` and `/history` show your cards and their recent prices.
-- A background price check every 30 minutes sends you a DM when a tracked card moves past your alert amount.
+- A background price check sends you a DM when a tracked card drops past your alert amount.
 
 ## Screenshots
 
@@ -42,13 +45,13 @@
 
 ### Card data
 - Magic: The Gathering: [Scryfall](https://scryfall.com/docs/api)
-- Pokémon: [TCGdex](https://tcgdex.dev)
-- Yu-Gi-Oh!: [YGOPRODeck](https://ygoprodeck.com/api-guide/)
-- One Piece: [OPTCG API](https://optcgapi.com)
+- Pokémon, Yu-Gi-Oh! and One Piece: TCGplayer data through [TCGCSV](https://tcgcsv.com)
 
 ## How it works
 
 The website and the bot are two services that share one PostgreSQL database. Every card from every game is converted into the same standard format (name, set, version, price, image and listing link), so the rest of the app doesn't need to know which service a card came from. The bot checks prices for every tracked card every 30 minutes, records the price history, and sends alerts.
+
+TCGCSV publishes new prices once a day. The bot checks for a new release every 30 minutes, downloads it only when there is one, and saves the cards in PostgreSQL. The website reads that saved copy, so restarts and searches never send extra requests to TCGCSV.
 
 ## Security
 
@@ -65,7 +68,7 @@ The website and the bot are two services that share one PostgreSQL database. Eve
 
 - Recent search results are cached, so tracking cards from a search is instant
 - Database connections are pooled instead of opened for every query
-- Pokémon card details are fetched in parallel
+- Card data is cached in the database, which cut each restart from thousands of requests to a handful
 - Load-tested with [Locust](https://locust.io): 100 concurrent users browsing the public pages (home, shared watchlists, Privacy, Terms and static files) with zero failures
 
 ## Project structure
@@ -73,18 +76,18 @@ The website and the bot are two services that share one PostgreSQL database. Eve
 - `app.py`: the Flask website (pages, login, watchlist actions, sharing, security headers)
 - `bot.py`: the Discord bot (slash commands, autocomplete, background price checks)
 - `cards.py`: card search and lookup for all four games, in one standard format
+- `tcgcsv.py`: downloads and saves TCGplayer card data from TCGCSV
 - `db.py`: the database tables and queries
 - `templates/`: the website's HTML pages
 - `static/`: CSS, JavaScript and the logo
 - `loadtest/`: the Locust load test
 
 ## Roadmap
-
-- Dark mode with a toggle
 - VTuber trading cards, with prices from eBay
 - Drops: opt-in alerts for new set releases and special products
 - A browser extension for price lookups and alerts
 - Rate limiting and automated tests
+- A weekly watchlist recap from the Discord bot
 
 ## About this repository
 
