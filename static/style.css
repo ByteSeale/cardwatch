@@ -769,6 +769,28 @@ select:focus {
   background: var(--bg);
 }
 
+/* Price graph on the card page */
+.price-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--gold-ink);
+}
+
+.price-chart polyline {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.chart-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.5rem 0 1.5rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
 /* ===== Landing page ===== */
 .hero {
   position: relative;

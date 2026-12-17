@@ -207,6 +207,33 @@ def price_changes(rows):
     changes.reverse()
     return changes
 
+def price_chart(rows, width=600, height=200, pad=10):
+    """Turn price snapshots into points for the card page graph. None if there's too little to draw."""
+    prices = [(row["recorded_at"], row["price_usd"]) for row in rows if row["price_usd"] is not None]
+    if len(prices) < 2:
+        return None
+
+    start, end = prices[0][0], prices[-1][0]
+    low = min(price for _, price in prices)
+    high = max(price for _, price in prices)
+
+    bottom, top = low, high
+    if low == high:
+        bottom, top = low - 1, high + 1
+
+    seconds = (end - start).total_seconds() or 1
+    points = []
+    for when, price in prices:
+        x = pad + (when - start).total_seconds() / seconds * (width - 2 * pad)
+        y = height - pad - (price - bottom) / (top - bottom) * (height - 2 * pad)
+        points.append(f"{x:.1f},{y:.1f}")
+
+    return {
+        "points": " ".join(points),
+        "low": low, "high": high,
+        "start": start, "end": end,
+        "width": width, "height": height,
+    }
 
 # ----- Pages -----
 
@@ -316,6 +343,7 @@ def card_detail(game, card_id):
         "card.html",
         card=card,
         changes=price_changes(rows),
+        chart=price_chart(rows),
         game_names=GAME_NAMES,
     )
 

@@ -72,6 +72,18 @@
   <section class="panel history-panel">
     <h2>Price history</h2>
 
+        {% if chart %}
+      <svg class="price-chart" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+           aria-label="Price graph, from a low of ${{ '%.2f'|format(chart.low) }} to a high of ${{ '%.2f'|format(chart.high) }}">
+        <polyline points="{{ chart.points }}" fill="none" stroke="currentColor" stroke-width="2"></polyline>
+      </svg>
+      <div class="chart-labels">
+        <span>{{ chart.start.strftime("%b %d") }}</span>
+        <span>Low ${{ "%.2f"|format(chart.low) }} · High ${{ "%.2f"|format(chart.high) }}</span>
+        <span>{{ chart.end.strftime("%b %d") }}</span>
+      </div>
+    {% endif %}
+
     {% if changes %}
       <table class="history">
         <thead>
