@@ -58,7 +58,7 @@
       {% if hero_cards %}
       <div class="hero-fan" aria-hidden="true">
         {% for card in hero_cards %}
-          <img class="fan-card" src="{{ card.image_url }}" alt="">
+          <img class="fan-card" src="{{ card.image_url|tcg_size('400w') }}" alt="">
         {% endfor %}
       </div>
     {% endif %}
@@ -99,7 +99,7 @@
           <li class="drop-card">
             <a class="drop-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
               {% if card.image_url %}
-                <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+                <img src="{{ card.image_url|tcg_size('400w') }}" alt="{{ card.card_name }}" loading="lazy">
               {% else %}
                 <div class="card-placeholder">No image</div>
               {% endif %}

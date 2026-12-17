@@ -42,7 +42,7 @@
       {% for result in results %}
         <li class="card-tile" id="result-{{ result.card_id|anchor }}">
           {% if result.image_url %}
-            <img src="{{ result.image_url }}" alt="{{ result.name }}" loading="lazy">
+            <img src="{{ result.image_url|tcg_size('400w') }}" alt="{{ result.name }}" loading="lazy">
           {% else %}
             <div class="card-placeholder">No image</div>
           {% endif %}

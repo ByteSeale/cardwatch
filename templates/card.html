@@ -7,7 +7,7 @@
 
   <div class="card-detail">
     {% if card.image_url %}
-      <img class="card-detail-image" src="{{ card.image_url }}" alt="{{ card.card_name }}">
+      <img class="card-detail-image" src="{{ card.image_url|tcg_size('in_1000x1000') }}" alt="{{ card.card_name }}">
     {% else %}
       <div class="card-placeholder card-detail-image">No image</div>
     {% endif %}

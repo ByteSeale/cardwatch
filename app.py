@@ -123,6 +123,15 @@ def inject_globals():
         "price_note": price_note,
     }
 
+@app.template_filter("tcg_size")
+def tcg_size(url, size):
+    """Ask TCGplayer for a different size of a card picture, like "400w" or "in_1000x1000".
+    TCGCSV gives the small "200w" picture. Links from other sites are left alone."""
+    if url and "tcgplayer-cdn.tcgplayer.com" in url:
+        return url.replace("_200w.", f"_{size}.")
+    return url
+
+
 def safe_listing_url(url):
     """The link if it's https and on an approved site, otherwise None."""
     if not url:

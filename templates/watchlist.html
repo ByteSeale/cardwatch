@@ -92,7 +92,7 @@
 
               <a class="card-link" href="{{ url_for('card_detail', game=card.game, card_id=card.card_id) }}">
                 {% if card.image_url %}
-                  <img src="{{ card.image_url }}" alt="{{ card.card_name }}" loading="lazy">
+                  <img src="{{ card.image_url|tcg_size('400w') }}" alt="{{ card.card_name }}" loading="lazy">
                 {% else %}
                   <div class="card-placeholder">No image</div>
                 {% endif %}
