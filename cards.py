@@ -59,6 +59,7 @@ def _mtg_version(card, finish):
         "card_id": f"{card['id']}|{finish}",
         "name": card["name"],
         "game": "mtg",
+        "number": card.get("collector_number"),
         "set_name": card.get("set_name"),
         "version": label,
         "price_usd": _to_float(card.get("prices", {}).get(price_key)),

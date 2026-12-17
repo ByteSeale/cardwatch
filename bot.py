@@ -34,6 +34,12 @@ def card_label(name, version):
     """A card's name with its version, like "Liliana the Faultless (Foil)"."""
     return f"{name} ({version})" if version else name
 
+def set_label(card):
+    """A card's set with its number, like "Reality Fracture #97"."""
+    set_name = card["set_name"] or "Unknown set"
+    number = card.get("number")
+    return f"{set_name} #{number}" if number else set_name
+
 async def run_blocking(func, *args, **kwargs):
     """Run a slow, blocking function in a background thread so the bot stays responsive."""
     return await asyncio.to_thread(func, *args, **kwargs)
@@ -153,7 +159,7 @@ async def card_name_autocomplete(interaction: discord.Interaction, current: str)
 
     choices = []
     for card in results[:25]:
-        label = f"{card_label(card['name'], card['version'])} · {card['set_name'] or 'Unknown set'}"
+        label = f"{card_label(card['name'], card['version'])} · {set_label(card)}"
         choices.append(app_commands.Choice(name=label[:100], value=card["card_id"][:100]))
     return choices
 
@@ -225,7 +231,7 @@ class TrackSelect(discord.ui.Select):
         self.options = [
             discord.SelectOption(
                 label=card_label(card["name"], card["version"])[:100],
-                description=(card["set_name"] or "Unknown set")[:100],
+                description=set_label(card)[:100],
                 value=str(number),
             )
             for number, card in enumerate(cards, start)
@@ -258,7 +264,7 @@ class SearchPages(discord.ui.View):
         for card in self.cards[start:start + PAGE_SIZE]:
             price = "No price" if card["price_usd"] is None else f"${card['price_usd']:.2f}"
             label = card_label(card["name"], card["version"])
-            lines.append(f"**{label}** · {card['set_name'] or 'Unknown set'} · {price}")
+            lines.append(f"**{label}** · {set_label(card)} · {price}")
 
         embed = discord.Embed(
             title=f"Results for {self.name}"[:256],
