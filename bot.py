@@ -240,16 +240,20 @@ class TrackSelect(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         card = self.view.cards[int(self.values[0])]
-        message = await add_to_watchlist(interaction.user.id, card)
+        message = await add_to_watchlist(
+            interaction.user.id, card, self.view.threshold, self.view.rises
+        )
         await interaction.followup.send(message, ephemeral=True)
 
 
 class SearchPages(discord.ui.View):
     """Search results shown ten at a time."""
-    def __init__(self, name, cards):
+    def __init__(self, name, cards, threshold=1.0, rises=False):
         super().__init__(timeout=300)
         self.name = name
         self.cards = cards
+        self.threshold = threshold
+        self.rises = rises
         self.page = 0
         self.last_page = (len(cards) - 1) // PAGE_SIZE
         self.menu = TrackSelect()
@@ -306,10 +310,16 @@ async def search(
 ):
     await interaction.response.defer(ephemeral=True)
 
+    await send_search_pages(interaction, game.value, name)
+
+
+async def send_search_pages(interaction, game, name, threshold=1.0, rises=False):
+    """Search for a name and reply with the pages of results."""
+
     try:
-        cards = await run_blocking(search_printings, game.value, name)
+        cards = await run_blocking(search_printings, game, name)
     except Exception as err:
-        print(f"Search failed for {game.value} {name}: {err}")
+        print(f"Search failed for {game} {name}: {err}")
         await interaction.followup.send("Card search isn't working right now. Please try again in a moment.")
         return
 
@@ -317,7 +327,7 @@ async def search(
         await interaction.followup.send(f"No cards found for **{name}**.")
         return
 
-    pages = SearchPages(name, cards)
+    pages = SearchPages(name, cards, threshold, rises)
     await interaction.followup.send(embed=pages.make_embed(), view=pages)
     
 
@@ -337,7 +347,12 @@ async def track(
     threshold: app_commands.Range[float, 0.01] = 1.0,
     rises: bool = False,
 ):
-    await interaction.response.defer()
+    picked = "|" in name
+    await interaction.response.defer(ephemeral=not picked)
+
+    if not picked:
+        await send_search_pages(interaction, game.value, name, threshold, rises)
+        return
 
     card = await find_card(game.value, name)
     if not card:
