@@ -20,7 +20,17 @@
           <span>Foilbeat</span>
         </a>
 
+                <nav class="main-links" aria-label="Pages">
+          <a href="{{ url_for('home') }}#price-drops">Price drops</a>
+          <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Find a card</a>
+          {% if user %}
+            <a href="{{ url_for('watchlist') }}" {% if request.endpoint == 'watchlist' %}aria-current="page"{% endif %}>My watchlist</a>
+          {% endif %}
+        </nav>
+
+
         <nav class="site-nav" aria-label="Main">
+                    <a class="button button-small {{ '' if user else 'button-secondary' }}" href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">Add to Discord</a>
           <button type="button" class="theme-toggle" id="theme-toggle"
                   aria-label="{{ 'Switch to light mode' if theme == 'dark' else 'Switch to dark mode' }}">
           <span aria-hidden="true">{{ '☀' if theme == 'dark' else '☾' }}</span>
@@ -36,9 +46,6 @@
               </summary>
 
               <div class="user-menu-panel">
-                <a href="{{ url_for('watchlist') }}" {% if request.endpoint == 'watchlist' %}aria-current="page"{% endif %}>My Watchlist</a>
-                <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Find a card</a>
-                <a href="{{ bot_invite_url }}" target="_blank" rel="noopener noreferrer">Add Foilbeat to Discord ↗</a>
                 <form class="logout-form" method="post" action="{{ url_for('logout') }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="menu-logout">Log out</button>

@@ -273,3 +273,65 @@ if (carousel) {
     });
   });
 }
+
+
+// Header heartbeat: the pulse on the header line glides toward the mouse,
+// and drifts back to its spot near the logo when the mouse leaves the header.
+// It stays still on touch screens and for people who turned on "reduce motion".
+const siteHeader = document.querySelector(".site-header");
+const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+if (siteHeader && !calmMotion) {
+  const PULSE_WIDTH = 120; // the pulse's width in style.css
+  const SPIKE_AT = 64;     // where the big spike sits inside pulse.svg
+  let target = null;       // where the mouse wants the spike; null = go home
+  let current = null;      // where the pulse is right now, in pixels
+  let moving = false;
+
+  // The same spot CSS uses when nothing moves it: 12% along the header.
+  function restingSpot() {
+    return 0.12 * (siteHeader.clientWidth - PULSE_WIDTH);
+  }
+
+  // Each frame, move a little of the way toward the goal, so it glides instead of jumping.
+  function glidePulse() {
+    if (current === null) {
+      current = restingSpot();
+    }
+    const goal = target === null ? restingSpot() : target;
+    current += (goal - current) * 0.12;
+    siteHeader.style.setProperty("--pulse-x", `${current}px`);
+
+    if (Math.abs(goal - current) > 0.5) {
+      requestAnimationFrame(glidePulse);
+    } else {
+      moving = false;
+      if (target === null) {
+        // Home again: hand control back to the CSS, which also handles window resizing.
+        siteHeader.style.removeProperty("--pulse-x");
+        current = null;
+      }
+    }
+  }
+
+  function startGliding() {
+    if (!moving) {
+      moving = true;
+      requestAnimationFrame(glidePulse);
+    }
+  }
+
+  siteHeader.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") {
+      return;
+    }
+    const box = siteHeader.getBoundingClientRect();
+    target = event.clientX - box.left - SPIKE_AT;
+    startGliding();
+  });
+
+  siteHeader.addEventListener("pointerleave", () => {
+    target = null;
+    startGliding();
+  });
+}

@@ -90,20 +90,9 @@ img {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(250, 222, 150, 0.9) 18%,
-    rgba(180, 212, 255, 0.9) 34%,
-    rgba(255, 255, 255, 0.92) 50%,
-    rgba(222, 190, 255, 0.9) 66%,
-    rgba(250, 222, 150, 0.9) 82%,
-    rgba(255, 255, 255, 0.92) 100%
-  );
-  background-size: 300% 100%;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
-  animation: foil-shimmer 14s ease-in-out infinite alternate;
 }
 
 .site-header::after {
@@ -111,9 +100,12 @@ img {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -2px;
-  height: 3px;
-  background: linear-gradient(90deg, transparent 0%, var(--gold) 50%, transparent 100%);
+  bottom: -6px;
+  height: 12px;
+  background:
+    url("pulse.svg") var(--pulse-x, 12%) center / 120px 12px no-repeat,
+    linear-gradient(var(--price-down), var(--price-down)) left center / 100% 2px no-repeat;
+  pointer-events: none;
 }
 
 @keyframes foil-shimmer {
@@ -143,6 +135,27 @@ img {
   font-size: 1.25rem;
   font-weight: 800;
   text-decoration: none;
+}
+
+.main-links {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+}
+
+.main-links a {
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.main-links a:hover,
+.main-links a[aria-current="page"] {
+  background: var(--border);
+  color: var(--text);
 }
 
 .site-nav {
@@ -320,6 +333,22 @@ button:active,
 .button-secondary {
   background: var(--surface);
   border-color: var(--border);
+}
+
+/* The dark/light switch: a quiet round button, so gold stays for real actions */
+.site-header .theme-toggle {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.site-header .theme-toggle:hover {
+  background: var(--border);
+  color: var(--text);
+  box-shadow: none;
 }
 
 .button-secondary:hover {
@@ -1708,21 +1737,6 @@ select:focus {
 [data-theme="dark"] button.danger:hover {
   background: #d13438;
   color: #fff;
-}
-
-/* Dark foil header: see-through, but keeps its color */
-[data-theme="dark"] .site-header {
-  background: linear-gradient(
-    115deg,
-    rgba(28, 29, 34, 0.7) 0%,
-    rgba(170, 130, 40, 0.38) 18%,
-    rgba(60, 110, 200, 0.38) 34%,
-    rgba(28, 29, 34, 0.7) 50%,
-    rgba(130, 80, 200, 0.38) 66%,
-    rgba(170, 130, 40, 0.38) 82%,
-    rgba(28, 29, 34, 0.7) 100%
-  );
-  background-size: 300% 100%;
 }
 
 /* Dark hero: see-through panel with soft colored glows */
