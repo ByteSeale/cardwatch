@@ -70,7 +70,7 @@ def get_set_cards(category_id, game, group):
                 "game": game,
                 "number": number,
                 "set_name": group["name"],
-                "version": " · ".join(part for part in extras + [rarity, printing] if part),
+                "version": " · ".join(dict.fromkeys(part for part in extras + [rarity, printing] if part)),
                 "price_usd": price.get("marketPrice") or price.get("midPrice"),
                 "image_url": product.get("imageUrl"),
                 "listing_url": product.get("url"),
