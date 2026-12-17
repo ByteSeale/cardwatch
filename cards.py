@@ -96,8 +96,10 @@ def search_mtg(query):
     if response.status_code == 404:
         return []
     response.raise_for_status()
-    printings = response.json().get("data", [])[:25]
-    return [version for card in printings for version in _mtg_versions(card)]
+    name = query.strip().lower()
+    printings = response.json().get("data", [])
+    printings.sort(key=lambda card: card["name"].lower() != name)
+    return [version for card in printings[:25] for version in _mtg_versions(card)]
 
 def fetch_all_mtg_prices(min_price=1.0):
     """Every Magic card version worth at least min_price, from Scryfall's daily bulk file."""
