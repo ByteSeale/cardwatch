@@ -215,6 +215,28 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
 
 PAGE_SIZE = 10
 
+class TrackSelect(discord.ui.Select):
+    """The menu for tracking a card from the page you're looking at."""
+    def __init__(self):
+        super().__init__(placeholder="Choose a card to track...")
+
+    def show_cards(self, cards, start):
+        """Fill the menu with the cards on the current page."""
+        self.options = [
+            discord.SelectOption(
+                label=card_label(card["name"], card["version"])[:100],
+                description=(card["set_name"] or "Unknown set")[:100],
+                value=str(number),
+            )
+            for number, card in enumerate(cards, start)
+        ]
+
+    async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        card = self.view.cards[int(self.values[0])]
+        message = await add_to_watchlist(interaction.user.id, card)
+        await interaction.followup.send(message, ephemeral=True)
+
 
 class SearchPages(discord.ui.View):
     """Search results shown ten at a time."""
@@ -224,6 +246,8 @@ class SearchPages(discord.ui.View):
         self.cards = cards
         self.page = 0
         self.last_page = (len(cards) - 1) // PAGE_SIZE
+        self.menu = TrackSelect()
+        self.add_item(self.menu)
         self.update_buttons()
 
 
@@ -248,6 +272,8 @@ class SearchPages(discord.ui.View):
         """Turn off Previous on the first page and Next on the last."""
         self.previous_page.disabled = self.page == 0
         self.next_page.disabled = self.page == self.last_page
+        start = self.page * PAGE_SIZE
+        self.menu.show_cards(self.cards[start:start + PAGE_SIZE], start)
 
     async def show_page(self, interaction):
         """Swap the message over to the current page."""
@@ -312,38 +338,8 @@ async def track(
         await interaction.followup.send(f"Couldn't find a card named **{name}**.")
         return
 
-    added = await run_blocking(
-        db.track_card,
-        interaction.user.id,
-        card["game"],
-        card["name"],
-        card["card_id"],
-        threshold,
-        card["price_usd"],
-        image_url=card["image_url"],
-        set_name=card["set_name"],
-        version=card["version"],
-        listing_url=card["listing_url"],
-    )
-    if added and rises:
-        await run_blocking(db.set_alert_on_rise, interaction.user.id, card["game"], card["card_id"], True)
-    if added and card["price_usd"] is not None:
-        await run_blocking(db.record_price, card["card_id"], card["game"], card["price_usd"])
-
-    label = card_label(card["name"], card["version"])
-    if added:
-        change_word = "moves" if rises else "drops"
-        message = (
-            f"Now tracking **{label}** ({card['set_name']}). "
-            f"I'll DM you if the price {change_word} by ${threshold:.2f} or more."
-        )
-        note = price_note(card["game"])
-        if note:
-            message += f"\n-# {note}"
-        await interaction.followup.send(message)
-    else:
-        await interaction.followup.send(f"You're already tracking **{label}**.")
-
+    message = await add_to_watchlist(interaction.user.id, card, threshold, rises)
+    await interaction.followup.send(message)
 
 class UntrackSelect(discord.ui.Select):
     def __init__(self, cards):
@@ -424,6 +420,41 @@ async def watchlist(interaction: discord.Interaction):
         embed.set_footer(text=f"Showing 25 of {len(cards)} cards")
 
     await interaction.followup.send(embed=embed)
+
+
+async def add_to_watchlist(user_id, card, threshold=1.0, rises=False):
+    """Track one card for one person. Returns the message to show them."""
+    label = card_label(card["name"], card["version"])
+    added = await run_blocking(
+        db.track_card,
+        user_id,
+        card["game"],
+        card["name"],
+        card["card_id"],
+        threshold,
+        card["price_usd"],
+        image_url=card["image_url"],
+        set_name=card["set_name"],
+        version=card["version"],
+        listing_url=card["listing_url"],
+    )
+    if not added:
+        return f"You're already tracking **{label}**."
+
+    if rises:
+        await run_blocking(db.set_alert_on_rise, user_id, card["game"], card["card_id"], True)
+    if card["price_usd"] is not None:
+        await run_blocking(db.record_price, card["card_id"], card["game"], card["price_usd"])
+
+    change_word = "moves" if rises else "drops"
+    message = (
+        f"Now tracking **{label}** ({card['set_name']}). "
+        f"I'll DM you if the price {change_word} by ${threshold:.2f} or more."
+    )
+    note = price_note(card["game"])
+    if note:
+        message += f"\n-# {note}"
+    return message
 
 
 @bot.tree.command(name="history", description="Show recent prices for a card you're tracking")
