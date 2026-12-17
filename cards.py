@@ -17,6 +17,7 @@ HEADERS = {
 SCRYFALL_URL = "https://api.scryfall.com"
 
 SEARCH_CACHE_SECONDS = 600
+MAX_RESULTS = 100  # the most cards one search can return
 _search_cache = {}
 _card_cache = {}
 
@@ -99,7 +100,8 @@ def search_mtg(query):
     name = query.strip().lower()
     printings = response.json().get("data", [])
     printings.sort(key=lambda card: card["name"].lower() != name)
-    return [version for card in printings[:25] for version in _mtg_versions(card)]
+    versions = [version for card in printings for version in _mtg_versions(card)]
+    return versions[:MAX_RESULTS]
 
 def fetch_all_mtg_prices(min_price=1.0):
     """Every Magic card version worth at least min_price, from Scryfall's daily bulk file."""
@@ -162,7 +164,8 @@ def search_tcgcsv(game, query):
         card for card in tcgcsv.loaded_cards(game)
         if key in _search_key(card["name"]) or key in _search_key(card["number"])
     ]
-    return matches[:48]
+    matches.sort(key=lambda card: _search_key(card["name"]) != key)
+    return matches[:MAX_RESULTS]
 
 
 def fetch_all_tcgcsv_prices(game, min_price=1.0):

@@ -213,6 +213,82 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
 
     await interaction.followup.send(embed=embed)
 
+PAGE_SIZE = 10
+
+
+class SearchPages(discord.ui.View):
+    """Search results shown ten at a time."""
+    def __init__(self, name, cards):
+        super().__init__(timeout=300)
+        self.name = name
+        self.cards = cards
+        self.page = 0
+        self.last_page = (len(cards) - 1) // PAGE_SIZE
+        self.update_buttons()
+
+
+    def make_embed(self):
+        """The message for the current page."""
+        start = self.page * PAGE_SIZE
+        lines = []
+        for card in self.cards[start:start + PAGE_SIZE]:
+            price = "No price" if card["price_usd"] is None else f"${card['price_usd']:.2f}"
+            label = card_label(card["name"], card["version"])
+            lines.append(f"**{label}** · {card['set_name'] or 'Unknown set'} · {price}")
+
+        embed = discord.Embed(
+            title=f"Results for {self.name}"[:256],
+            description="\n".join(lines),
+            color=discord.Color.purple(),
+        )
+        embed.set_footer(text=f"Page {self.page + 1} of {self.last_page + 1} · {len(self.cards)} results")
+        return embed
+
+    def update_buttons(self):
+        """Turn off Previous on the first page and Next on the last."""
+        self.previous_page.disabled = self.page == 0
+        self.next_page.disabled = self.page == self.last_page
+
+    async def show_page(self, interaction):
+        """Swap the message over to the current page."""
+        self.update_buttons()
+        await interaction.response.edit_message(embed=self.make_embed(), view=self)
+
+    @discord.ui.button(label="◀ Previous")
+    async def previous_page(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.page -= 1
+        await self.show_page(interaction)
+
+    @discord.ui.button(label="Next ▶")
+    async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.page += 1
+        await self.show_page(interaction)
+
+@bot.tree.command(name="search", description="Browse every card that matches a name")
+@app_commands.describe(game="Which trading card game", name="All or part of the card's name")
+@app_commands.choices(game=GAME_CHOICES)
+async def search(
+    interaction: discord.Interaction,
+    game: app_commands.Choice[str],
+    name: app_commands.Range[str, 2, 100],
+):
+    await interaction.response.defer(ephemeral=True)
+
+    try:
+        cards = await run_blocking(search_printings, game.value, name)
+    except Exception as err:
+        print(f"Search failed for {game.value} {name}: {err}")
+        await interaction.followup.send("Card search isn't working right now. Please try again in a moment.")
+        return
+
+    if not cards:
+        await interaction.followup.send(f"No cards found for **{name}**.")
+        return
+
+    pages = SearchPages(name, cards)
+    await interaction.followup.send(embed=pages.make_embed(), view=pages)
+    
+
 @bot.tree.command(name="track", description="Add a card to your watchlist")
 @app_commands.describe(
     game="Which trading card game",
