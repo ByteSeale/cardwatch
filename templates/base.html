@@ -17,7 +17,7 @@
     <header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="{{ url_for('home') }}">
-          <img src="{{ url_for('static', filename='logo.png') }}" alt="" width="40" height="40">
+          <img src="{{ url_for('static', filename='logo.png', v=asset_version) }}" alt="" width="40" height="40">
           <span>Foilbeat</span>
         </a>
 
