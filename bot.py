@@ -154,6 +154,7 @@ async def save_daily_market_prices():
 async def send_weekly_recaps():
     """Runs every day at 6 p.m. Eastern, but only sends on Sundays."""
     today = datetime.datetime.now(RECAP_TIME.tzinfo).date()
+    # The timer runs every day, except Sunday.
     if today.weekday() != 6:
         return
 
@@ -163,6 +164,7 @@ async def send_weekly_recaps():
             if cards:
                 user = await bot.fetch_user(int(user_id))
                 await user.send(embed=make_recap(cards))
+            # Mark it after sending, so if the message fails, the bot can still try again.
             await run_blocking(db.mark_recap_sent, user_id, today)
         except Exception as err:
             print(f"Weekly recap failed for {user_id}: {err}")
