@@ -79,6 +79,10 @@ def init_db():
             ON daily_prices (price_date)
         """)
         conn.execute("""
+            ALTER TABLE daily_prices
+            ADD COLUMN IF NOT EXISTS low_price DOUBLE PRECISION 
+            """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS card_details (
                 game TEXT NOT NULL,
                 card_id TEXT NOT NULL,
@@ -409,7 +413,7 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
                 GROUP BY game
             ),
             latest AS (
-                SELECT p.game, p.card_id, p.price_usd AS now_price
+                SELECT p.game, p.card_id, p.price_usd AS now_price, p.low_price
                 FROM daily_prices AS p
                 JOIN newest AS n ON n.game = p.game AND n.newest_date = p.price_date
             ),
@@ -438,6 +442,8 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
             JOIN card_details AS d ON d.game = l.game AND d.card_id = l.card_id
             WHERE l.now_price < e.old_price
             AND e.old_price >= %s
+            AND l.now_price >= e.old_price * 0.5
+            AND (l.low_price IS NULL OR l.low_price <= l.now_price * 1.25)
             ORDER BY game_rank, change_pct
             LIMIT %s
             """,
@@ -449,7 +455,7 @@ def save_daily_prices(game, cards, price_date, min_price=1.0):
     """Save one day's prices for many cards at once.
     Running it twice on the same day updates the prices instead of making duplicates."""
     rows = [
-            (game, c["card_id"], price_date, c["price_usd"])
+            (game, c["card_id"], price_date, c["price_usd"], c.get("low_price"))
         for c in cards
         if c["price_usd"] is not None and c["price_usd"] >= min_price
         ]
@@ -465,10 +471,11 @@ def save_daily_prices(game, cards, price_date, min_price=1.0):
         with conn.cursor() as cur:
             cur.executemany(
                 """
-                INSERT INTO daily_prices (game, card_id, price_date, price_usd)
-                VALUES (%s, %s, %s, %s)
+                INSERT INTO daily_prices (game, card_id, price_date, price_usd, low_price)
+                VALUES (%s, %s, %s, %s, %s)
                 ON CONFLICT (game, card_id, price_date) DO UPDATE
-                SET price_usd = EXCLUDED.price_usd
+                SET price_usd = EXCLUDED.price_usd,
+                    low_price = EXCLUDED.low_price
                 """,
                 rows,
             )

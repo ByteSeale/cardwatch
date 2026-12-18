@@ -144,7 +144,14 @@ def safe_listing_url(url):
         return url
     return None
 
-def affiliate_url(url, source="website"):
+def printing_name(game, card_id):
+    """What TCGplayer calls this version, like "Reverse Holofoil"."""
+    version = card_id.partition("|")[2]
+    if game == "mtg":
+        return {"nonfoil": "Normal", "foil": "Foil"}.get(version)
+    return version or None
+
+def affiliate_url(url, source="website", printing=None):
     """A TCGplayer link with Foilbeat's affiliate code. Links to other sites don't change."""
     parts = urlparse(url)
 
@@ -157,6 +164,8 @@ def affiliate_url(url, source="website"):
 
     if parts.hostname not in ("www.tcgplayer.com", "tcgplayer.com"):
         return url
+    if printing and parts.path.startswith("/product/"):
+        url += ("&" if parts.query else "?") + urlencode({"Printing": printing})
     return f"{AFFILIATE_LINK}?{urlencode({'subId1': source, 'u': url})}"
 
 @app.template_filter("anchor")
@@ -344,7 +353,7 @@ def go_to_listing(game, card_id):
 
     url = safe_listing_url(url)
     source = "discord" if request.args.get("from") == "discord" else "website"
-    url = affiliate_url(url, source) if url else None
+    url = affiliate_url(url, source, printing_name(game, card_id)) if url else None
     if not url:
         abort(404)
     return redirect(url, code=302)

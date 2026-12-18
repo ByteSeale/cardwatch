@@ -106,7 +106,8 @@
               {% endif %}
               <span class="drop-pct">▼ {{ "%.0f"|format(card.change_pct|abs) }}%</span>
               <span class="drop-name">{{ card.card_name }}</span>
-              <span class="drop-meta">{{ game_names[card.game] }}{% if card.version %} · {{ card.version }}{% endif %}</span>
+              {% if card.version %}<span class="drop-version">{{ card.version }}</span>{% endif %}
+              <span class="drop-meta">{{ game_names[card.game] }}</span>
               <span class="drop-prices">${{ "%.2f"|format(card.old_price) }} → <strong>${{ "%.2f"|format(card.now_price) }}</strong></span>
             </a>
           </li>
