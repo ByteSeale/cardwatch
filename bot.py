@@ -246,6 +246,27 @@ async def find_card(game, name):
         return None
 
 
+def price_embed(card, game_name):
+    """The message /price sends for one card."""
+    if card["price_usd"] is not None:
+        price_text = f"${card['price_usd']:.2f}"
+    else:
+        price_text = "No price data"
+
+    embed = discord.Embed(
+        title=card["name"],
+        description=card["set_name"],
+        color=discord.Color.purple(),
+    )
+    embed.add_field(name="Market price", value=price_text, inline=True)
+    embed.add_field(name="Game", value=game_name, inline=True)
+    if card.get("low_price"):
+        embed.add_field(name="Cheapest for sale", value=f"${card['low_price']:.2f} (any condition)", inline=False)
+    if card["image_url"]:
+        embed.set_thumbnail(url=card["image_url"])
+    return embed
+
+
 @bot.tree.command(name="price", description="Look up the current price of a card")
 @app_commands.describe(game="Which trading card game", name="The card's name")
 @app_commands.choices(game=GAME_CHOICES)
@@ -258,24 +279,7 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
         await interaction.followup.send(f"Couldn't find a card named **{name}**.")
         return
 
-    if card["price_usd"] is not None:
-        price_text = f"${card['price_usd']:.2f}"
-    else:
-        price_text = "No price data"
-
-    embed = discord.Embed(
-        title=card["name"],
-        description=card["set_name"],
-        color=discord.Color.purple(),
-    )
-    embed.add_field(name="Market price", value=price_text, inline=True)
-    embed.add_field(name="Game", value=game.name, inline=True)
-    if card.get("low_price"):
-        embed.add_field(name="Cheapest for sale", value=f"${card['low_price']:.2f} (any condition)", inline=False)
-    if card["image_url"]:
-        embed.set_thumbnail(url=card["image_url"])
-
-    await interaction.followup.send(embed=embed)
+    await interaction.followup.send(embed=price_embed(card, game.name))
 
 PAGE_SIZE = 10
 
