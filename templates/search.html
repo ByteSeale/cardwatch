@@ -42,6 +42,7 @@
     <ul class="card-grid">
       {% for result in results %}
         <li class="card-tile" id="result-{{ result.card_id|anchor }}">
+          {% if result.listing_url %}<a class="card-link" href="{{ url_for('go_to_listing', game=result.game, card_id=result.card_id) }}" target="_blank" rel="noopener noreferrer">{% endif %}
           {% if result.image_url %}
             <img src="{{ result.image_url|tcg_size('400w') }}" alt="{{ result.name }}" loading="lazy">
           {% else %}
@@ -54,6 +55,7 @@
             <p class="version-badge">{{ result.version }}</p>
           {% endif %}
           {% with market=result.price_usd, low=result.low_price %}{% include "_price.html" %}{% endwith %}
+          {% if result.listing_url %}</a>{% endif %}
           {% if result.listing_url %}
             <a class="listing-link" href="{{ url_for('go_to_listing', game=result.game, card_id=result.card_id) }}" target="_blank" rel="noopener noreferrer">
               View listing ↗

@@ -6,11 +6,13 @@
   <a class="back-link" href="{{ url_for('watchlist') }}">← Back to watchlist</a>
 
   <div class="card-detail">
+    {% if card.listing_url %}<a href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">{% endif %}
     {% if card.image_url %}
       <img class="card-detail-image" src="{{ card.image_url|tcg_size('in_1000x1000') }}" alt="{{ card.card_name }}">
     {% else %}
       <div class="card-placeholder card-detail-image">No image</div>
     {% endif %}
+    {% if card.listing_url %}</a>{% endif %}
 
     <div class="card-detail-info">
       <p class="meta">

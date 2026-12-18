@@ -22,6 +22,7 @@
         <ul class="card-grid">
           {% for card in game_cards %}
             <li class="card-tile">
+              {% if card.listing_url %}<a class="card-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">{% endif %}
               {% if card.image_url %}
                 <img src="{{ card.image_url|tcg_size('400w') }}" alt="{{ card.card_name }}" loading="lazy">
               {% else %}
@@ -36,10 +37,12 @@
                 <p class="version-badge">{{ card.version }}</p>
               {% endif %}
               {% with market=card.last_price, low=cheapest_listing(card.game, card.card_id) %}{% include "_price.html" %}{% endwith %}
+              {% if card.listing_url %}</a>{% endif %}
 
               {% if card.listing_url %}
                 <div class="tile-actions">
                   <a class="listing-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
+                    View listing ↗
                   </a>
                 </div>
               {% endif %}
