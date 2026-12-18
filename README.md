@@ -1,6 +1,6 @@
 # Foilbeat
 
-**Know when your cards move.** Foilbeat tracks trading card prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh! and One Piece, and alerts you on Discord when a price drops.
+**Know when your cards move.** Foilbeat tracks trading card prices for Magic: The Gathering, Pokémon, Yu-Gi-Oh!, One Piece and Riftbound, and alerts you on Discord when a price drops.
 
 **Live site:** [foilbeat.com](https://foilbeat.com)
 
@@ -10,13 +10,13 @@
 
 ### Website
 - **Log in with Discord.** No new account or password needed.
-- **Search all four games** and track the exact version of a card: foil or non-foil for Magic, holo or reverse holo for Pokémon, rarity for Yu-Gi-Oh!, and alternate arts for One Piece.
+- **Search all five games** and track the exact version of a card: foil or non-foil for Magic, holo or reverse holo for Pokémon, rarity for Yu-Gi-Oh!, and alternate arts for One Piece.
 - **Personal watchlist** with card images, current prices, links to each card's listing, and the watchlist grouped by game.
 - **Card pages** with a price graph and price history in your own time zone. Price increases are shown in red and drops in green.
 - **Custom price alerts.** Choose how big a move matters to you for each card.
 - **Share your watchlist** with a private link that can expire after 1, 7 or 30 days. Alert amounts stay private.
 - **Bulk remove** and a custom confirmation dialog.
-- **Price drops carousel** with the biggest drops over the last 3 days, across all four games.
+- **Price drops carousel** with the biggest drops over the last 3 days, across all five games.
 - **Home page dashboard** showing your watchlist value and your biggest mover of the day.
 - **Delete my data** removes everything Foilbeat stores about you in one click.
 - **Dark and light mode** with a toggle. The site starts in dark mode.
@@ -46,7 +46,7 @@
 
 ### Card data
 - Magic: The Gathering: [Scryfall](https://scryfall.com/docs/api)
-- Pokémon, Yu-Gi-Oh! and One Piece: TCGplayer data through [TCGCSV](https://tcgcsv.com)
+- Pokémon, Yu-Gi-Oh!, One Piece and Riftbound: TCGplayer data through [TCGCSV](https://tcgcsv.com)
 
 ## How it works
 
@@ -76,7 +76,7 @@ TCGCSV publishes new prices once a day. The bot checks for a new release every 3
 
 - `app.py`: the Flask website (pages, login, watchlist actions, sharing, security headers)
 - `bot.py`: the Discord bot (slash commands, autocomplete, background price checks)
-- `cards.py`: card search and lookup for all four games, in one standard format
+- `cards.py`: card search and lookup for all five games, in one standard format
 - `tcgcsv.py`: downloads and saves TCGplayer card data from TCGCSV
 - `db.py`: the database tables and queries
 - `templates/`: the website's HTML pages

@@ -229,11 +229,32 @@ def fetch_all_pokemon_prices(min_price=1.0):
     return fetch_all_tcgcsv_prices("pokemon", min_price)
 
 
+# ----- Riftbound (TCGplayer data, through TCGCSV) -----
+
+RIFTBOUND_CATEGORY = 89
+
+
+def get_riftbound_card(card_id):
+    """One Riftbound card printing, by its Foilbeat ID, like "652771|Foil"."""
+    return get_tcgcsv_card("riftbound", card_id)
+
+
+def search_riftbound(query):
+    """Riftbound cards whose name or number matches, one result per printing."""
+    return search_tcgcsv("riftbound", query)
+
+
+def fetch_all_riftbound_prices(min_price=1.0):
+    """Every Riftbound card printing worth at least min_price."""
+    return fetch_all_tcgcsv_prices("riftbound", min_price)
+
+
 # Games whose cards come from TCGplayer through TCGCSV: game -> TCGplayer category
 TCGCSV_GAMES = {
     "onepiece": ONEPIECE_CATEGORY,
     "yugioh": YUGIOH_CATEGORY,
     "pokemon": POKEMON_CATEGORY,
+    "riftbound": RIFTBOUND_CATEGORY,
 }
 
 
@@ -266,6 +287,7 @@ GET_CARD = {
     "pokemon": get_pokemon_card,
     "yugioh": get_yugioh_card,
     "onepiece": get_onepiece_card,
+    "riftbound": get_riftbound_card,
 }
 
 SEARCH = {
@@ -273,6 +295,7 @@ SEARCH = {
     "pokemon": search_pokemon,
     "yugioh": search_yugioh,
     "onepiece": search_onepiece,
+    "riftbound": search_riftbound,
 }
 
 

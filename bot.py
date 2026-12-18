@@ -16,8 +16,8 @@ from dotenv import load_dotenv
 import db
 from cards import (
     fetch_all_mtg_prices, fetch_all_onepiece_prices, fetch_all_pokemon_prices,
-    fetch_all_yugioh_prices, get_card_by_id, search_card, search_printings,
-    price_note, start_background_loading,
+    fetch_all_riftbound_prices, fetch_all_yugioh_prices, get_card_by_id, search_card,
+    search_printings, price_note, start_background_loading,
 )
 
 load_dotenv()
@@ -35,6 +35,7 @@ GAME_CHOICES = [
     app_commands.Choice(name="Pokémon", value="pokemon"),
     app_commands.Choice(name="Yu-Gi-Oh!", value="yugioh"),
     app_commands.Choice(name="One Piece", value="onepiece"),
+    app_commands.Choice(name="Riftbound", value="riftbound"),
 ]
 
 
@@ -162,6 +163,7 @@ DAILY_FETCHERS = {
     "pokemon": fetch_all_pokemon_prices,
     "yugioh": fetch_all_yugioh_prices,
     "onepiece": fetch_all_onepiece_prices,
+    "riftbound": fetch_all_riftbound_prices,
 }
 
 

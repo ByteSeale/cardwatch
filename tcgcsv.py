@@ -66,8 +66,11 @@ def get_set_cards(category_id, game, group):
             continue
 
         name = product["name"].split(" (")[0]
-        extras = _name_extras(product["name"])
+        # Some names repeat the card's number, and TCGplayer writes a missing rarity as "None".
+        extras = [extra for extra in _name_extras(product["name"]) if extra != number]
         rarity = _extended(product, "Rarity")
+        if rarity == "None":
+            rarity = None
         for price in prices_by_product.get(product["productId"]) or [{}]:
             printing = price.get("subTypeName") or "Normal"
             cards.append({
