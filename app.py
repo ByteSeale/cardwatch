@@ -4,6 +4,7 @@ import math
 import os
 import re
 import secrets
+import time
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
@@ -107,6 +108,23 @@ def login_required(view):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapped
+
+SEARCH_LIMIT = 30
+SEARCH_WINDOW = 60
+_recent_searches = {}
+
+
+def too_many_searches(user_id):
+    """True if someone already searched 30 times in the last minute. Counts this search if not."""
+    now = time.time()
+    recent = [when for when in _recent_searches.get(user_id, []) if now - when < SEARCH_WINDOW]
+    if len(recent) >= SEARCH_LIMIT:
+        return True
+
+    if len(_recent_searches) > 1000:
+        _recent_searches.clear()
+    _recent_searches[user_id] = recent + [now]
+    return False
 
 def current_theme():
     """The visitor's chosen color theme. Foilbeat starts in dark mode."""
@@ -390,7 +408,11 @@ def search():
 
     results = []
     error = None
-    if len(query) >= 2:
+    status = 200
+    if len(query) >= 2 and too_many_searches(session["user"]["id"]):
+        error = "That's a lot of searches! Please wait a minute and try again."
+        status = 429
+    elif len(query) >= 2:
         try:
             results = search_printings(game, query)
         except Exception:
@@ -408,7 +430,7 @@ def search():
         error=error,
         tracked_ids=tracked_ids,
         game_names=GAME_NAMES,
-    )
+    ), status
 
 
 # ----- Changing your watchlist -----
