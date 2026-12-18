@@ -270,11 +270,11 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
     )
     embed.add_field(name="Market price", value=price_text, inline=True)
     embed.add_field(name="Game", value=game.name, inline=True)
-    if card["image_url"]:
+    if card.get("low_price"):
         embed.add_field(name="Cheapest for sale", value=f"${card['low_price']:.2f} (any condition)", inline=False)
     if card["image_url"]:
         embed.set_thumbnail(url=card["image_url"])
-                
+
     await interaction.followup.send(embed=embed)
 
 PAGE_SIZE = 10
