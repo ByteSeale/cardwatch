@@ -253,6 +253,14 @@ def price_note(game):
         return "Prices for this game update once a day."
     return None
 
+def cheapest_listing(game, card_id):
+    """The lowest price anyone is asking for a card on TCGplayer, in any condition.
+    None if we don't know it, like for every Magic card."""
+    if game not in TCGCSV_GAMES:
+        return None
+    card = get_tcgcsv_card(game, card_id)
+    return card.get("low_price") if card else None
+
 GET_CARD = {
     "mtg": get_mtg_card,
     "pokemon": get_pokemon_card,

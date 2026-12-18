@@ -35,13 +35,7 @@
               {% if card.version %}
                 <p class="version-badge">{{ card.version }}</p>
               {% endif %}
-              <p class="price">
-                {% if card.last_price is not none %}
-                  ${{ "%.2f"|format(card.last_price) }}
-                {% else %}
-                  No price yet
-                {% endif %}
-              </p>
+              {% with market=card.last_price, low=cheapest_listing(card.game, card.card_id) %}{% include "_price.html" %}{% endwith %}
 
               {% if card.listing_url %}
                 <div class="tile-actions">

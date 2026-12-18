@@ -16,7 +16,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import db
 from cards import (
-    get_cached_card, get_card_by_id, price_note, search_printings, start_background_loading,
+    cheapest_listing, get_cached_card, get_card_by_id, price_note, search_printings,
+    start_background_loading,
 )
 from discord_commands import COMMANDS
 
@@ -124,6 +125,7 @@ def inject_globals():
         "asset_version": os.getenv("RAILWAY_GIT_COMMIT_SHA", "dev")[:8],
         "theme": current_theme(),
         "price_note": price_note,
+        "cheapest_listing": cheapest_listing,
     }
 
 @app.template_filter("tcg_size")

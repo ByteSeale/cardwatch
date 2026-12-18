@@ -105,14 +105,8 @@
                 {% if card.version %}
                   <p class="version-badge">{{ card.version }}</p>
                 {% endif %}
-                <p class="price">
-                  {% if card.last_price is not none %}
-                    ${{ "%.2f"|format(card.last_price) }}
-                  {% else %}
-                    No price yet
-                  {% endif %}
-                </p>
-                <p class="meta">Alert if it {{ "moves" if card.alert_on_rise else "drops" }} ${{ "%.2f"|format(card.alert_threshold) }}</p>
+                {% with market=card.last_price, low=cheapest_listing(card.game, card.card_id) %}{% include "_price.html" %}{% endwith %}
+                <p class="meta">Alert if the market price {{ "moves" if card.alert_on_rise else "drops" }} ${{ "%.2f"|format(card.alert_threshold) }}</p>
               </a>
 
               <div class="tile-actions">

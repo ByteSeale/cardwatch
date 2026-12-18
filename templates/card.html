@@ -20,7 +20,7 @@
       <h1>{{ card.card_name }}</h1>
 
       <div class="current-price">
-        <span class="meta">Current price</span>
+        <span class="meta">Market price</span>
         <span class="big-price">
           {% if card.last_price is not none %}
             ${{ "%.2f"|format(card.last_price) }}
@@ -29,6 +29,11 @@
           {% endif %}
         </span>
       </div>
+
+            {% set low = cheapest_listing(card.game, card.card_id) %}
+      {% if low %}
+        <p class="price-kind">Cheapest for sale: <strong>${{ "%.2f"|format(low) }}</strong> · any condition</p>
+      {% endif %}
 
             {% set note = price_note(card.game) %}
       {% if note %}

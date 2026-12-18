@@ -424,6 +424,7 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
                 JOIN newest AS n ON n.game = p.game
                 WHERE p.price_date < n.newest_date
                 AND p.price_date >= n.newest_date - %s
+                AND (p.game = 'mtg' OR p.low_price IS NOT NULL)
                 ORDER BY p.game, p.card_id, p.price_date
             )
             SELECT
@@ -443,7 +444,7 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
             WHERE l.now_price < e.old_price
             AND e.old_price >= %s
             AND l.now_price >= e.old_price * 0.5
-            AND (l.low_price IS NULL OR l.low_price <= l.now_price * 1.25)
+            AND (l.game = 'mtg' OR l.low_price <= l.now_price * 1.25)
             ORDER BY game_rank, change_pct
             LIMIT %s
             """,

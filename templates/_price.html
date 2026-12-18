@@ -1,0 +1,16 @@
+<p class="price">
+  {% if low %}
+    From ${{ "%.2f"|format(low) }}
+  {% elif market is not none %}
+    ${{ "%.2f"|format(market) }}
+  {% else %}
+    No price data
+  {% endif %}
+</p>
+{% if low and market is not none %}
+  <p class="price-kind">Any condition · Market price ${{ "%.2f"|format(market) }}</p>
+{% elif low %}
+  <p class="price-kind">Any condition</p>
+{% elif market is not none %}
+  <p class="price-kind">Market price</p>
+{% endif %}
