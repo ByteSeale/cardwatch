@@ -74,6 +74,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>
 
+    {% include "_affiliate_note.html" %}
     {% for game, game_cards in groups %}
       <section class="game-section">
         {% if groups|length > 1 %}

@@ -4,7 +4,7 @@ import math
 import os
 import re
 import secrets
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
 from dotenv import load_dotenv
@@ -53,6 +53,8 @@ ALLOWED_LISTING_HOSTS = {
     "ygoprodeck.com",
     "www.ygoprodeck.com",
 } 
+
+AFFILIATE_LINK = "https://partner.tcgplayer.com/c/8473188/1780961/21018"
 
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
@@ -141,6 +143,21 @@ def safe_listing_url(url):
     if parts.scheme == "https" and parts.hostname in ALLOWED_LISTING_HOSTS:
         return url
     return None
+
+def affiliate_url(url, source="website"):
+    """A TCGplayer link with Foilbeat's affiliate code. Links to other sites don't change."""
+    parts = urlparse(url)
+
+    # Scryfall's links carry its own code, so take out the card's real page first.
+    if parts.hostname == "partner.tcgplayer.com":
+        url = safe_listing_url(parse_qs(parts.query).get("u", [""])[0])
+        if not url:
+            return None
+        parts = urlparse(url)
+
+    if parts.hostname not in ("www.tcgplayer.com", "tcgplayer.com"):
+        return url
+    return f"{AFFILIATE_LINK}?{urlencode({'subId1': source, 'u': url})}"
 
 @app.template_filter("anchor")
 def anchor_id(card_id):
@@ -326,6 +343,8 @@ def go_to_listing(game, card_id):
         url = card["listing_url"] if card else None
 
     url = safe_listing_url(url)
+    source = "discord" if request.args.get("from") == "discord" else "website"
+    url = affiliate_url(url, source) if url else None
     if not url:
         abort(404)
     return redirect(url, code=302)

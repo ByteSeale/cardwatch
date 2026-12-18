@@ -39,6 +39,8 @@
         <a class="button listing-button" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
           View listing ↗
         </a>
+        {% include "_affiliate_note.html" %}
+  
       {% endif %}
 
       <div class="panel">

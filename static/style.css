@@ -721,6 +721,24 @@ select:focus {
   opacity: 0.75;
 }
 
+.affiliate-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0.9rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.75rem;
+}
+
+.affiliate-note::before {
+  content: "ⓘ";
+  color: var(--gold-ink);
+}
+
 .panel {
   width: 100%;
   padding: 1.25rem 1.5rem;

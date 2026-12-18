@@ -9,6 +9,7 @@
   </div>
 
   {% if groups %}
+    {% include "_affiliate_note.html" %}
     {% for game, game_cards in groups %}
       <section class="game-section">
         {% if groups|length > 1 %}

@@ -5,6 +5,7 @@ import hashlib
 import json
 import sys
 import time
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import discord
@@ -46,6 +47,13 @@ def set_label(card):
     set_name = card["set_name"] or "Unknown set"
     number = card.get("number")
     return f"{set_name} #{number}" if number else set_name
+
+
+def buy_link(game, card_id):
+    """A link to a card on TCGplayer, with the affiliate note, for Discord messages."""
+    url = f"https://foilbeat.com/go/{game}/{quote(card_id)}?from=discord"
+    return f"[Buy on TCGplayer](<{url}>)\n-# We earn a commission if you buy through this link."
+
 
 async def run_blocking(func, *args, **kwargs):
     """Run a slow, blocking function in a background thread so the bot stays responsive."""
@@ -129,11 +137,14 @@ async def check_prices():
                 if direction:
                     try:
                         user = await bot.fetch_user(int(tracker["user_id"]))
-                        await user.send(
+                        message = (
                             f"**{tracker['card_name']}** moved {direction}: "
                             f"${reference:.2f} -> ${new_price:.2f} "
                             f"(threshold: ${threshold:.2f})"
                         )
+                        if card["listing_url"]:
+                            message += f"\n{buy_link(game, card_id)}"
+                        await user.send(message)
                     except discord.Forbidden:
                         pass
                     await run_blocking(db.update_reference_price, tracker["id"], new_price)

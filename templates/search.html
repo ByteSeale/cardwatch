@@ -38,6 +38,7 @@
     {% if note %}
       <p class="price-note">{{ note }}</p>
     {% endif %}
+    {% include "_affiliate_note.html" %}
     <ul class="card-grid">
       {% for result in results %}
         <li class="card-tile" id="result-{{ result.card_id|anchor }}">
