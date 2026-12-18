@@ -268,11 +268,13 @@ async def price(interaction: discord.Interaction, game: app_commands.Choice[str]
         description=card["set_name"],
         color=discord.Color.purple(),
     )
-    embed.add_field(name="Price", value=price_text, inline=True)
+    embed.add_field(name="Market price", value=price_text, inline=True)
     embed.add_field(name="Game", value=game.name, inline=True)
     if card["image_url"]:
+        embed.add_field(name="Cheapest for sale", value=f"${card['low_price']:.2f} (any condition)", inline=False)
+    if card["image_url"]:
         embed.set_thumbnail(url=card["image_url"])
-
+                
     await interaction.followup.send(embed=embed)
 
 PAGE_SIZE = 10
@@ -331,7 +333,7 @@ class SearchPages(discord.ui.View):
             description="\n".join(lines),
             color=discord.Color.purple(),
         )
-        embed.set_footer(text=f"Page {self.page + 1} of {self.last_page + 1} · {len(self.cards)} results")
+        embed.set_footer(text=f"Page {self.page + 1} of {self.last_page + 1} · {len(self.cards)} results · Market prices")
         return embed
 
     def update_buttons(self):
@@ -526,7 +528,7 @@ async def add_to_watchlist(user_id, card, threshold=1.0, rises=False):
     change_word = "moves" if rises else "drops"
     message = (
         f"Now tracking **{label}** ({card['set_name']}). "
-        f"I'll DM you if the price {change_word} by ${threshold:.2f} or more."
+        f"I'll DM you if the market price {change_word} by ${threshold:.2f} or more."
     )
     note = price_note(card["game"])
     if note:

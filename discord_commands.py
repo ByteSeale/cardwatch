@@ -15,13 +15,13 @@ COMMANDS = [
         "name": "/price",
         "text": "Look up what a card costs right now.",
         "title": "Tundra",
-        "lines": ["Revised Edition", "Price: $719.36", "Game: Magic: The Gathering"],
+        "lines": ["Revised Edition", "Market price: $719.36", "Game: Magic: The Gathering"],
     },
     {
         "name": "/track",
         "text": "Add a card to your watchlist and choose how big a drop to hear about.",
         "title": "Now tracking Tundra",
-        "lines": ["I'll DM you if the price drops by $5.00 or more."],
+        "lines": ["I'll DM you if the market price drops by $5.00 or more."],
     },
     {
         "name": "/watchlist",
