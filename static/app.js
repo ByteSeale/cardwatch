@@ -188,7 +188,9 @@ if (carousel) {
   Array.from(carousel.children).forEach((card) => {
     const copy = card.cloneNode(true);
     copy.setAttribute("aria-hidden", "true");
-    copy.querySelector("a").tabIndex = -1;
+    copy.querySelectorAll("a").forEach((link) => {
+      link.tabIndex = -1;
+    });
     carousel.appendChild(copy);
   });
 

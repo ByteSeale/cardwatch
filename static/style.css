@@ -1103,6 +1103,8 @@ select:focus {
 }
 
 .drop-card {
+  display: flex; 
+  flex-direction: column;
   flex: 0 0 170px;
   min-width: 0;
 }
@@ -1111,7 +1113,7 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  height: 100%;
+  flex: 1;
   padding: 0.6rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1174,6 +1176,17 @@ select:focus {
 .drop-prices strong {
   color: var(--text);
   font-size: 0.95rem;
+}
+
+.drop-history {
+  align-self: center;
+  padding: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.drop-history:hover {
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

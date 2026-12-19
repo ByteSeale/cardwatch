@@ -329,7 +329,19 @@ def get_price_history_since(card_id, game, days=90):
             (card_id, game, days),
         ).fetchall()
 
-
+def get_recent_daily_prices(card_id, game):
+    """The last few days of market prices for one card, oldest first."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT price_usd, price_date::timestamptz AS recorded_at
+            FROM daily_prices
+            WHERE card_id = %s AND game = %s
+            ORDER BY price_date ASC
+            """,
+            (card_id, game),
+        ).fetchall()
+    
 def get_most_watched(per_game=3):
     """The cards tracked by the most people, top few per game."""
     with get_connection() as conn:

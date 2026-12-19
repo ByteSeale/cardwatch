@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import app
 import db
@@ -63,6 +63,17 @@ def test_google_only_lists_cards_with_enough_history(empty_prices):
     save_card_with_history(3)
     assert "noindex" not in browser.get(CARD_PAGE).text
     assert CARD_PAGE in browser.get("/sitemap.xml").text
+
+
+def test_untracked_cards_show_their_daily_prices(empty_prices):
+    for days_ago, price in ((2, 320.00), (1, 310.00), (0, 300.00)):
+        day = date.today() - timedelta(days=days_ago)
+        db.save_daily_prices("pokemon", [make_card("raichu", price)], day)
+    page = app.app.test_client().get(CARD_PAGE)
+
+    assert "$320.00" in page.text
+    assert "No price history yet" not in page.text
+    assert "noindex" in page.text
 
 
 def test_unknown_cards_are_not_found(empty_prices):

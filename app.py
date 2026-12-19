@@ -404,11 +404,14 @@ def card_detail(game, card_id):
         abort(404)
 
     rows = db.get_price_history_since(card_id, game)
+    can_index = history_days(rows) >= MIN_HISTORY_DAYS     
+    if not rows:                                           
+        rows = db.get_recent_daily_prices(card_id, game)  
     return render_template(
         "card.html",
         card=card,
         tracking=tracked is not None,
-        can_index=history_days(rows) >= MIN_HISTORY_DAYS,
+        can_index=can_index,
         changes=price_changes(rows),
         chart=price_chart(rows),
         game_names=GAME_NAMES,
