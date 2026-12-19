@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block title %}Foilbeat: Trading Card Price Drop Alerts on Discord{% endblock %}
+
 {% block content %}
   <section class="hero {% if hero_cards or not user %}hero-with-fan{% endif %}">
     <div class="hero-text">
@@ -98,7 +100,7 @@
       <ul class="carousel">
         {% for card in drops %}
           <li class="drop-card">
-            <a class="drop-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="noopener noreferrer">
+            <a class="drop-link" href="{{ url_for('go_to_listing', game=card.game, card_id=card.card_id) }}" target="_blank" rel="sponsored nofollow noopener noreferrer">
               {% if card.image_url %}
                 <img src="{{ card.image_url|tcg_size('400w') }}" alt="{{ card.card_name }}" loading="lazy">
               {% else %}
