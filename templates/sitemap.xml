@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{{ url_for('home', _external=True) }}</loc></url>
+  {% for card in cards %}
+  <url>
+    <loc>{{ url_for('card_detail', game=card.game, card_id=card.card_id, _external=True) }}</loc>
+    <lastmod>{{ card.updated.strftime('%Y-%m-%d') }}</lastmod>
+  </url>
+  {% endfor %}
+</urlset>

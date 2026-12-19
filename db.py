@@ -276,6 +276,46 @@ def get_tracked_card(user_id, game, card_id):
         ).fetchone()
 
 
+def get_public_card(game, card_id):
+    """What anyone can see about one card, with its newest price. None if Foilbeat doesn't know it."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT d.*, newest.price_usd AS last_price
+            FROM card_details AS d
+            LEFT JOIN LATERAL (
+                SELECT price_usd, recorded_at FROM price_history
+                WHERE game = d.game AND card_id = d.card_id AND price_usd IS NOT NULL
+                UNION ALL
+                SELECT price_usd, price_date::timestamptz FROM daily_prices
+                WHERE game = d.game AND card_id = d.card_id
+                ORDER BY recorded_at DESC
+                LIMIT 1
+            ) AS newest ON true
+            WHERE d.game = %s AND d.card_id = %s
+            """,
+            (game, card_id),
+        ).fetchone()
+
+
+def get_cards_with_history(min_days, days=90):
+    """The cards with prices from at least min_days different days, for the sitemap."""
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT h.game, h.card_id, MAX(h.recorded_at) AS updated
+            FROM price_history AS h
+            JOIN card_details AS d ON d.game = h.game AND d.card_id = h.card_id
+            WHERE h.price_usd IS NOT NULL
+              AND h.recorded_at >= now() - make_interval(days => %s)
+            GROUP BY h.game, h.card_id
+            HAVING COUNT(DISTINCT (h.recorded_at AT TIME ZONE 'UTC')::date) >= %s
+            ORDER BY h.game, h.card_id
+            """,
+            (days, min_days),
+        ).fetchall()
+
+
 def get_price_history_since(card_id, game, days=90):
     """Every price snapshot for one card from the last few days, oldest first."""
     with get_connection() as conn:

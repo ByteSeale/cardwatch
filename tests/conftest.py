@@ -17,4 +17,4 @@ def empty_prices():
     """Start a test with the price tables built and empty."""
     db.init_db()
     with db.get_connection() as conn:
-        conn.execute("TRUNCATE daily_prices, card_details")
+        conn.execute("TRUNCATE daily_prices, card_details, price_history, tracked_cards")

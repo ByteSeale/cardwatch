@@ -694,6 +694,10 @@ select:focus {
   margin: 0;
 }
 
+.card-detail-info .panel p {
+  margin-bottom: 1rem;
+}
+
 .card-detail-info h1 {
   font-size: 2rem;
 }

@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import requests
 from dotenv import load_dotenv
 from flask import (
-    Flask, abort, flash, make_response, redirect, render_template, request, session, url_for
+    Flask, Response, abort, flash, make_response, redirect, render_template, request, session,
+    url_for,
 )
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -49,6 +50,7 @@ GAME_NAMES = {
 }
 SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
 MAX_CARD_ID_LENGTH = 200
+MIN_HISTORY_DAYS = 3  # days of prices a card page needs before Google can list it
 ALLOWED_LISTING_HOSTS = {
     "www.tcgplayer.com",
     "tcgplayer.com",
@@ -380,12 +382,24 @@ def go_to_listing(game, card_id):
     return redirect(url, code=302)
 
 
+def history_days(rows):
+    """How many different days (in UTC) we have a price for."""
+    return len({
+        row["recorded_at"].astimezone(timezone.utc).date()
+        for row in rows if row["price_usd"] is not None
+    })
+
+
 @app.route("/card/<game>/<path:card_id>")
-@login_required
 def card_detail(game, card_id):
+    """Anyone can see a card's prices. Alert settings only show to people tracking it."""
     if game not in GAME_NAMES or len(card_id) > MAX_CARD_ID_LENGTH:
         abort(404)
-    card = db.get_tracked_card(session["user"]["id"], game, card_id)
+
+    tracked = None
+    if "user" in session:
+        tracked = db.get_tracked_card(session["user"]["id"], game, card_id)
+    card = tracked or db.get_public_card(game, card_id)
     if not card:
         abort(404)
 
@@ -393,10 +407,31 @@ def card_detail(game, card_id):
     return render_template(
         "card.html",
         card=card,
+        tracking=tracked is not None,
+        can_index=history_days(rows) >= MIN_HISTORY_DAYS,
         changes=price_changes(rows),
         chart=price_chart(rows),
         game_names=GAME_NAMES,
     )
+
+
+@app.route("/robots.txt")
+def robots():
+    """Tells search engines what to skip, and where the list of card pages is."""
+    lines = [
+        "User-agent: *",
+        "Disallow: /go/",
+        "Disallow: /login",
+        f"Sitemap: {url_for('sitemap', _external=True)}",
+    ]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    """The pages we'd like Google to list."""
+    cards = db.get_cards_with_history(MIN_HISTORY_DAYS)
+    return Response(render_template("sitemap.xml", cards=cards), mimetype="application/xml")
 
 
 @app.route("/search")
@@ -444,6 +479,7 @@ def track():
     threshold = parse_threshold(request.form.get("threshold")) or 1.0
     alert_on_rise = request.form.get("alert_on_rise") == "on"
 
+    from_card_page = request.form.get("from") == "card"
     card = get_cached_card(game, card_id)
     if not card:
         try:
@@ -452,6 +488,8 @@ def track():
             card = None
     if not card:
         flash("Sorry, we couldn't load that card. Please try again.", "error")
+        if from_card_page:
+            return redirect(url_for("card_detail", game=game, card_id=card_id))
         return redirect(url_for("search", game=game, q=query))
 
     added = db.track_card(
@@ -476,6 +514,8 @@ def track():
         flash(f"✓ Now tracking {label}", "success")
     else:
         flash(f"You're already tracking {label}", "info")
+    if from_card_page:
+        return redirect(url_for("card_detail", game=game, card_id=card_id))
     return redirect(url_for("search", game=game, q=query, _anchor=f"result-{anchor_id(card_id)}"))
 
 
@@ -577,6 +617,11 @@ def login():
     state = secrets.token_urlsafe(16)
     session["oauth_state"] = state
 
+    # Remember which card page someone came from. Only our own card pages are allowed,
+    # so nobody can use our login link to send people to another site.
+    next_page = request.args.get("next", "")
+    session["after_login"] = next_page if next_page.startswith("/card/") else None
+
     params = {
         "client_id": DISCORD_CLIENT_ID,
         "redirect_uri": DISCORD_REDIRECT_URI,
@@ -619,6 +664,7 @@ def callback():
         abort(400)
     discord_user = user_response.json()
 
+    next_page = session.get("after_login")
     session.clear()
     session.permanent = True
     session["user"] = {
@@ -626,7 +672,7 @@ def callback():
         "username": discord_user.get("global_name") or discord_user["username"],
         "avatar": discord_user.get("avatar"),
     }
-    return redirect(url_for("home"))
+    return redirect(next_page or url_for("home"))
 
 
 @app.route("/logout", methods=["POST"])
