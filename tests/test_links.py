@@ -1,5 +1,6 @@
 from urllib.parse import parse_qs, urlparse
 
+import cards
 from app import AFFILIATE_LINK, affiliate_url, printing_name
 
 
@@ -44,3 +45,14 @@ def test_scryfall_links_use_our_code_instead():
 def test_links_hiding_an_unknown_site_are_refused():
     sneaky = "https://partner.tcgplayer.com/c/1/2/3?u=https%3A%2F%2Fevil.example"
     assert affiliate_url(sneaky) is None
+
+def test_etched_foils_link_to_their_own_page():
+    card = {
+        "id": "abc123",
+        "name": "Test Card",
+        "tcgplayer_etched_id": 222,
+        "purchase_uris": {"tcgplayer": "https://www.tcgplayer.com/product/111"},
+    }
+
+    assert cards._mtg_version(card, "etched")["listing_url"].endswith("/product/222")
+    assert cards._mtg_version(card, "foil")["listing_url"].endswith("/product/111")

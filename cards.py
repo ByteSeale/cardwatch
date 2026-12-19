@@ -54,7 +54,10 @@ def _mtg_image(card):
 
 def _mtg_version(card, finish):
     """One finish of one Magic printing, in Foilbeat's standard format."""
-    label, price_key = MTG_FINISHES[finish]
+    label, price_key = MTG_FINISHES[finish] 
+    listing_url = card.get("purchase_uris", {}).get("tcgplayer")
+    if finish == "etched" and card.get("tcgplayer_etched_id"):
+        listing_url = f"https://www.tcgplayer.com/product/{card['tcgplayer_etched_id']}" 
     return {
         "card_id": f"{card['id']}|{finish}",
         "name": card["name"],
@@ -64,7 +67,7 @@ def _mtg_version(card, finish):
         "version": label,
         "price_usd": _to_float(card.get("prices", {}).get(price_key)),
         "image_url": _mtg_image(card),
-        "listing_url": card.get("purchase_uris", {}).get("tcgplayer"),
+        "listing_url": listing_url,
     }
 
 
