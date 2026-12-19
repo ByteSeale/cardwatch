@@ -1158,6 +1158,7 @@ select:focus {
 }
 
 .drop-meta,
+.drop-from,
 .drop-prices {
   color: var(--text-muted);
   font-size: 0.8rem;

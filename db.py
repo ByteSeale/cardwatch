@@ -484,6 +484,7 @@ def get_price_drops(limit=20, days=2, min_price=3.0):
                 d.image_url, d.listing_url,
                 e.old_price,
                 l.now_price,
+                l.low_price,
                 l.now_price - e.old_price AS change,
                 (l.now_price - e.old_price) / e.old_price * 100 AS change_pct,
                                 ROW_NUMBER() OVER (

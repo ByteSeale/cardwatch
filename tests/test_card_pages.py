@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import app
 import db
-from test_prices import make_card
+from test_prices import DAY_1, DAY_2, make_card
 
 CARD_PAGE = "/card/pokemon/raichu"
 
@@ -86,3 +86,15 @@ def test_login_only_returns_to_our_own_card_pages():
         browser.get("/login", query_string={"next": page})
         with browser.session_transaction() as session:
             assert session["after_login"] == remembered
+
+
+def test_the_carousel_shows_the_cheapest_listing(empty_prices):
+    db.save_daily_prices("pokemon", [make_card("pikachu", 20.00, 18.00)], DAY_1)
+    db.save_daily_prices("pokemon", [make_card("pikachu", 15.00, 14.00)], DAY_2)
+    db.save_daily_prices("mtg", [make_card("tundra", 20.00)], DAY_1)
+    db.save_daily_prices("mtg", [make_card("tundra", 15.00)], DAY_2)
+    page = app.app.test_client().get("/")
+
+    assert "tundra" in page.text
+    assert "From $14.00" in page.text
+    assert page.text.count("From $") == 1

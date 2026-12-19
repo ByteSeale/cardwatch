@@ -111,6 +111,7 @@
               {% if card.version %}<span class="drop-version">{{ card.version }}</span>{% endif %}
               <span class="drop-meta">{{ game_names[card.game] }}</span>
               <span class="drop-prices">${{ "%.2f"|format(card.old_price) }} → <strong>${{ "%.2f"|format(card.now_price) }}</strong></span>
+              {% if card.low_price %}<span class="drop-from">From ${{ "%.2f"|format(card.low_price) }}</span>{% endif %}
             </a>
               <a class="drop-history" href="{{ url_for('card_detail', game=card.game, card_id=card.card_id) }}" aria-label="Price history for {{ card.card_name }}">Price history</a>
           </li>
