@@ -14,8 +14,10 @@ HEADERS = {
 }
 REQUEST_GAP = 0.1  # seconds to wait before each request, as TCGCSV asks
 MAX_FAILED_SETS = 10  # give up on a download after this many sets fail
+PRICES_ONLY = {"mtg"}  # games whose cards come from another site, so we only need prices 
 
 _games = {}  # each game's (updated, cards)
+_low_prices = {}
 _lock = threading.Lock()  # only one game loads at a time
 
 
@@ -89,6 +91,21 @@ def get_set_cards(category_id, game, group):
     return cards
 
 
+def get_set_prices(category_id, game, group):
+    """The cheapest listing for every printing in one set. Prices only, for games
+    whose cards come from somewhere else, like Magic."""
+    prices = _get_results(f"{category_id}/{group['groupId']}/prices")
+    return [
+        {
+            "card_id": f"{price['productId']}|{price.get('subTypeName') or 'Normal'}",
+            "set_name": group["name"],
+            "low_price": price["lowPrice"],
+        }
+        for price in prices
+        if price.get("lowPrice")
+    ]
+
+
 def _last_updated():
     """When TCGCSV last published new prices. It does this once a day, around 20:00 UTC."""
     response = requests.get(LAST_UPDATED_URL, headers=HEADERS, timeout=30)
@@ -100,9 +117,10 @@ def _download_game(category_id, game):
     """Download every card in one game. A set that fails keeps the cards it had before."""
     cards = []
     failed = 0
+    get_cards = get_set_prices if game in PRICES_ONLY else get_set_cards
     for group in _get_results(f"{category_id}/groups"):
         try:
-            cards += get_set_cards(category_id, game, group)
+            cards += get_cards(category_id, game, group)
         except requests.RequestException as err:
             failed += 1
             if failed > MAX_FAILED_SETS:
@@ -148,6 +166,16 @@ def loaded_cards(game):
     """The cards already loaded for a game, without waiting. Empty while the first load runs."""
     saved = _games.get(game)
     return saved[1] if saved else []
+
+
+def low_price(game, card_id):
+    """The cheapest listing for one card printing, or None if we don't know it."""
+    if game not in _games:
+        return None
+    updated, cards = _games[game]
+    if game not in _low_prices or _low_prices[game][0] != updated:
+        _low_prices[game] = (updated, {c["card_id"]: c["low_price"] for c in cards})
+    return _low_prices[game][1].get(card_id)
 
 
 def keep_loaded(category_id, game, download=False):

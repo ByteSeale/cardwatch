@@ -46,7 +46,7 @@
         </span>
       </div>
 
-            {% set low = cheapest_listing(card.game, card.card_id) %}
+  {% set low = cheapest_listing(card.game, card.card_id, card.listing_url) %}
       {% if low %}
         <p class="price-kind">Cheapest for sale: <strong>${{ "%.2f"|format(low) }}</strong> · any condition</p>
       {% endif %}

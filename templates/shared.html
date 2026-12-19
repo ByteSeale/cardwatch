@@ -36,7 +36,7 @@
               {% if card.version %}
                 <p class="version-badge">{{ card.version }}</p>
               {% endif %}
-              {% with market=card.last_price, low=cheapest_listing(card.game, card.card_id) %}{% include "_price.html" %}{% endwith %}
+              {% with market=card.last_price, low=cheapest_listing(card.game, card.card_id, card.listing_url) %}{% include "_price.html" %}{% endwith %}
               {% if card.listing_url %}</a>{% endif %}
 
               {% if card.listing_url %}

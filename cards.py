@@ -3,7 +3,8 @@ import json
 import re
 import tempfile
 import time
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, unquote
+
 
 import requests
 
@@ -36,7 +37,7 @@ def _tcgplayer_search(game_slug, text):
 
 
 # ----- Magic: The Gathering (Scryfall) -----
-
+MTG_CATEGORY = 1 
 MTG_FINISHES = {
     "nonfoil": ("Non-foil", "usd"),
     "foil": ("Foil", "usd_foil"),
@@ -58,6 +59,8 @@ def _mtg_version(card, finish):
     listing_url = card.get("purchase_uris", {}).get("tcgplayer")
     if finish == "etched" and card.get("tcgplayer_etched_id"):
         listing_url = f"https://www.tcgplayer.com/product/{card['tcgplayer_etched_id']}" 
+    product = card.get("tcgplayer_etched_id" if finish == "etched" else "tcgplayer_id")
+    printing = "Normal" if finish == "nonfoil" else "Foil"
     return {
         "card_id": f"{card['id']}|{finish}",
         "name": card["name"],
@@ -66,6 +69,7 @@ def _mtg_version(card, finish):
         "set_name": card.get("set_name"),
         "version": label,
         "price_usd": _to_float(card.get("prices", {}).get(price_key)),
+        "low_price": tcgcsv.low_price("mtg", f"{product}|{printing}"),
         "image_url": _mtg_image(card),
         "listing_url": listing_url,
     }
@@ -266,7 +270,7 @@ def start_background_loading(download=False):
     Only the bot downloads from TCGCSV. The website reads what the bot saved."""
     for game, category_id in TCGCSV_GAMES.items():
         tcgcsv.keep_loaded(category_id, game, download)
-
+    tcgcsv.keep_loaded(MTG_CATEGORY, "mtg", download)
 
 # ----- One entry point for every game -----
 
@@ -277,9 +281,15 @@ def price_note(game):
         return "Prices for this game update once a day."
     return None
 
-def cheapest_listing(game, card_id):
+def cheapest_listing(game, card_id, listing_url=None):                     
     """The lowest price anyone is asking for a card on TCGplayer, in any condition.
-    None if we don't know it, like for every Magic card."""
+    None if we don't know it."""                                      
+    if game == "mtg":
+        number = re.search(r"/product/(\d+)", unquote(listing_url or ""))
+        if not number:
+            return None
+        printing = "Foil" if card_id.endswith(("|foil", "|etched")) else "Normal"
+        return tcgcsv.low_price("mtg", f"{number[1]}|{printing}")
     if game not in TCGCSV_GAMES:
         return None
     card = get_tcgcsv_card(game, card_id)
