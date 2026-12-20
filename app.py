@@ -47,6 +47,8 @@ GAME_NAMES = {
     "yugioh": "Yu-Gi-Oh!",
     "onepiece": "One Piece TCG",
     "riftbound": "Riftbound",
+    "lorcana": "Disney Lorcana",
+    "gundam": "Gundam Card Game",
 }
 SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
 MAX_CARD_ID_LENGTH = 200

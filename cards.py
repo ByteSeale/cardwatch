@@ -256,12 +256,54 @@ def fetch_all_riftbound_prices(min_price=1.0):
     return fetch_all_tcgcsv_prices("riftbound", min_price)
 
 
+# ----- Lorcana (TCGplayer data, through TCGCSV) -----
+
+LORCANA_CATEGORY = 71
+
+
+def get_lorcana_card(card_id):
+    """One Lorcana card printing, by its Foilbeat ID, like "485360|Cold Foil"."""
+    return get_tcgcsv_card("lorcana", card_id)
+
+
+def search_lorcana(query):
+    """Lorcana cards whose name or number matches, one result per printing."""
+    return search_tcgcsv("lorcana", query)
+
+
+def fetch_all_lorcana_prices(min_price=1.0):
+    """Every Lorcana card printing worth at least min_price."""
+    return fetch_all_tcgcsv_prices("lorcana", min_price)
+
+
+# ----- Gundam (TCGplayer data, through TCGCSV) -----
+
+GUNDAM_CATEGORY = 86
+
+
+def get_gundam_card(card_id):
+    """One Gundam card printing, by its Foilbeat ID, like "643150|Normal"."""
+    return get_tcgcsv_card("gundam", card_id)
+
+
+def search_gundam(query):
+    """Gundam cards whose name or number matches, one result per printing."""
+    return search_tcgcsv("gundam", query)
+
+
+def fetch_all_gundam_prices(min_price=1.0):
+    """Every Gundam card printing worth at least min_price."""
+    return fetch_all_tcgcsv_prices("gundam", min_price)
+
+
 # Games whose cards come from TCGplayer through TCGCSV: game -> TCGplayer category
 TCGCSV_GAMES = {
     "onepiece": ONEPIECE_CATEGORY,
     "yugioh": YUGIOH_CATEGORY,
     "pokemon": POKEMON_CATEGORY,
     "riftbound": RIFTBOUND_CATEGORY,
+    "lorcana": LORCANA_CATEGORY,
+    "gundam": GUNDAM_CATEGORY,
 }
 
 
@@ -301,6 +343,8 @@ GET_CARD = {
     "yugioh": get_yugioh_card,
     "onepiece": get_onepiece_card,
     "riftbound": get_riftbound_card,
+    "lorcana": get_lorcana_card,
+    "gundam": get_gundam_card,
 }
 
 SEARCH = {
@@ -309,6 +353,8 @@ SEARCH = {
     "yugioh": search_yugioh,
     "onepiece": search_onepiece,
     "riftbound": search_riftbound,
+    "lorcana": search_lorcana,
+    "gundam": search_gundam,
 }
 
 
