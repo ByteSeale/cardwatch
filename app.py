@@ -19,7 +19,6 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import db
 from cards import (
     cheapest_listing, get_cached_card, get_card_by_id, price_note, search_printings,
-    start_background_loading,
 )
 from discord_commands import COMMANDS
 
@@ -89,7 +88,6 @@ app.config.update(
 )
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 csrf = CSRFProtect(app)
-start_background_loading()
 
 
 @app.after_request

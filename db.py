@@ -101,6 +101,27 @@ def init_db():
                 cards JSONB NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS tcgcsv_cards (
+                game TEXT NOT NULL,
+                card_id TEXT NOT NULL,
+                position INTEGER NOT NULL,
+                card JSONB NOT NULL,
+                search_name TEXT GENERATED ALWAYS AS
+                    (regexp_replace(lower(coalesce(card->>'name', '')), '[^a-z0-9]', '', 'g')) STORED,
+                search_number TEXT GENERATED ALWAYS AS
+                    (regexp_replace(lower(coalesce(card->>'number', '')), '[^a-z0-9]', '', 'g')) STORED,
+                PRIMARY KEY (game, card_id)
+            )
+        """)
+        conn.execute("""
+            INSERT INTO tcgcsv_cards (game, card_id, position, card)
+            SELECT s.game, c.card->>'card_id', c.position - 1, c.card
+            FROM saved_games AS s,
+                jsonb_array_elements(s.cards) WITH ORDINALITY AS c(card, position)
+            WHERE NOT EXISTS (SELECT 1 FROM tcgcsv_cards AS t WHERE t.game = s.game)
+            ON CONFLICT DO NOTHING
+        """)
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS weekly_recaps (
@@ -603,7 +624,8 @@ def load_saved_game(game):
 
 
 def save_game(game, updated, cards):
-    """Save every card in one game, replacing what was saved before."""
+    """Save every card in one game, replacing what was saved before. Each card also
+    gets its own row, so the website can look up just the cards it needs."""
     with get_connection() as conn:
         conn.execute(
             """
@@ -615,6 +637,53 @@ def save_game(game, updated, cards):
             """,
             (game, updated, Jsonb(cards)),
         )
+        conn.execute("DELETE FROM tcgcsv_cards WHERE game = %s", (game,))
+        with conn.cursor() as cur:
+            with cur.copy("COPY tcgcsv_cards (game, card_id, position, card) FROM STDIN") as copy:
+                for position, card in enumerate(cards):
+                    copy.write_row((game, card["card_id"], position, Jsonb(card)))
+
+
+def get_tcgcsv_card(game, card_id):
+    """One card from a TCGCSV game, by its Foilbeat ID, or None if it isn't saved."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT card FROM tcgcsv_cards WHERE game = %s AND card_id = %s",
+            (game, card_id),
+        ).fetchone()
+    return row["card"] if row else None
+
+
+def search_tcgcsv_cards(game, key, limit=100):
+    """Cards from a TCGCSV game whose squashed name or number contains key,
+    exact name matches first, then in TCGplayer's order."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT card FROM tcgcsv_cards
+            WHERE game = %s AND (search_name LIKE %s OR search_number LIKE %s)
+            ORDER BY search_name <> %s, position
+            LIMIT %s
+            """,
+            (game, f"%{key}%", f"%{key}%", key, limit),
+        ).fetchall()
+    return [row["card"] for row in rows]
+
+
+def get_low_prices(game, card_ids):
+    """The cheapest listing for many cards at once, as {card_id: price}.
+    Cards that aren't saved, or have no price, are left out."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT card_id, (card->>'low_price')::float8 AS low_price
+            FROM tcgcsv_cards
+            WHERE game = %s AND card_id = ANY(%s) AND card->>'low_price' IS NOT NULL
+            """,
+            (game, list(card_ids)),
+        ).fetchall()
+    return {row["card_id"]: row["low_price"] for row in rows}
+
 
 def start_recap(user_id):
     """Sign a person up for the weekly recap. Returns False if they already were."""

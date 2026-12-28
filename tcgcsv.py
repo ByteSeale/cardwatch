@@ -168,14 +168,21 @@ def loaded_cards(game):
     return saved[1] if saved else []
 
 
-def low_price(game, card_id):
-    """The cheapest listing for one card printing, or None if we don't know it."""
+def low_prices(game, card_ids):
+    """The cheapest listing for many card printings, as {card_id: price}.
+    The bot has every card in memory. The website asks the database for just these."""
     if game not in _games:
-        return None
+        return db.get_low_prices(game, card_ids)
     updated, cards = _games[game]
     if game not in _low_prices or _low_prices[game][0] != updated:
         _low_prices[game] = (updated, {c["card_id"]: c["low_price"] for c in cards})
-    return _low_prices[game][1].get(card_id)
+    prices = _low_prices[game][1]
+    return {card_id: prices[card_id] for card_id in card_ids if prices.get(card_id) is not None}
+
+
+def low_price(game, card_id):
+    """The cheapest listing for one card printing, or None if we don't know it."""
+    return low_prices(game, [card_id]).get(card_id)
 
 
 def keep_loaded(category_id, game, download=False):

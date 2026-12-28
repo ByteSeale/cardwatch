@@ -8,6 +8,7 @@ from urllib.parse import quote, quote_plus, unquote
 
 import requests
 
+import db
 import tcgcsv
 
 HEADERS = {
@@ -69,10 +70,21 @@ def _mtg_version(card, finish):
         "set_name": card.get("set_name"),
         "version": label,
         "price_usd": _to_float(card.get("prices", {}).get(price_key)),
-        "low_price": tcgcsv.low_price("mtg", f"{product}|{printing}"),
+        "low_price": None,
+        "_price_key": f"{product}|{printing}",
         "image_url": _mtg_image(card),
         "listing_url": listing_url,
     }
+
+
+def _add_low_prices(versions):
+    """Fill in the cheapest listing for many Magic versions with one lookup,
+    then remove the price keys so they aren't saved or shown anywhere."""
+    keys = [version.pop("_price_key") for version in versions]
+    prices = tcgcsv.low_prices("mtg", keys)
+    for version, key in zip(versions, keys):
+        version["low_price"] = prices.get(key)
+    return versions
 
 
 def _mtg_versions(card):
@@ -91,7 +103,7 @@ def get_mtg_card(card_id):
         return None
     card = _mtg_version(response.json(), finish if finish in MTG_FINISHES else "nonfoil")
     card["card_id"] = card_id
-    return card
+    return _add_low_prices([card])[0]
 
 
 def search_mtg(query):
@@ -109,7 +121,8 @@ def search_mtg(query):
     printings = response.json().get("data", [])
     printings.sort(key=lambda card: card["name"].lower() != name)
     versions = [version for card in printings for version in _mtg_versions(card)]
-    return versions[:MAX_RESULTS]
+    return _add_low_prices(versions[:MAX_RESULTS])
+
 
 def fetch_all_mtg_prices(min_price=1.0):
     """Every Magic card version worth at least min_price, from Scryfall's daily bulk file."""
@@ -134,15 +147,18 @@ def fetch_all_mtg_prices(min_price=1.0):
                     if version["price_usd"] is not None and version["price_usd"] >= min_price:
                         versions.append(version)
 
-    return versions
+    return _add_low_prices(versions)
 
 # ----- Any game from TCGplayer, through TCGCSV -----
 
 
 def get_tcgcsv_card(game, card_id):
     """One card printing from a TCGCSV game, by its Foilbeat ID, like "454515|Normal".
-    Uses only cards that are already loaded, so it never makes anyone wait."""
-    for card in tcgcsv.loaded_cards(game):
+    The bot looks in memory. The website asks the database for just this card."""
+    cards = tcgcsv.loaded_cards(game)
+    if not cards:
+        return db.get_tcgcsv_card(game, card_id)
+    for card in cards:
         if card["card_id"] == card_id:
             return card
     return None
@@ -164,12 +180,16 @@ def get_onepiece_card(card_id):
 
 
 def search_tcgcsv(game, query):
-    """Cards from a TCGCSV game whose name or number matches, one result per printing."""
+    """Cards from a TCGCSV game whose name or number matches, one result per printing.
+    The bot searches memory. The website asks the database for just the matches."""
     key = _search_key(query)
     if not key:
         return []
+    cards = tcgcsv.loaded_cards(game)
+    if not cards:
+        return db.search_tcgcsv_cards(game, key, MAX_RESULTS)
     matches = [
-        card for card in tcgcsv.loaded_cards(game)
+        card for card in cards
         if key in _search_key(card["name"]) or key in _search_key(card["number"])
     ]
     matches.sort(key=lambda card: _search_key(card["name"]) != key)
@@ -309,7 +329,7 @@ TCGCSV_GAMES = {
 
 def start_background_loading(download=False):
     """Load every TCGCSV game's cards in the background, and keep them fresh.
-    Only the bot downloads from TCGCSV. The website reads what the bot saved."""
+    Only the bot uses this. The website looks up just the cards it needs in the database."""
     for game, category_id in TCGCSV_GAMES.items():
         tcgcsv.keep_loaded(category_id, game, download)
     tcgcsv.keep_loaded(MTG_CATEGORY, "mtg", download)

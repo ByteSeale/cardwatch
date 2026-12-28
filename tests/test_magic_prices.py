@@ -19,9 +19,11 @@ def test_each_magic_finish_gets_its_own_price(monkeypatch):
     load_pretend_prices(monkeypatch)
     card = {"id": "abc", "name": "Test Card", "tcgplayer_id": 111, "tcgplayer_etched_id": 222}
 
-    assert cards._mtg_version(card, "nonfoil")["low_price"] == 5.00
-    assert cards._mtg_version(card, "foil")["low_price"] == 9.00
-    assert cards._mtg_version(card, "etched")["low_price"] == 20.00
+    versions = [cards._mtg_version(card, finish) for finish in ("nonfoil", "foil", "etched")]
+    nonfoil, foil, etched = cards._add_low_prices(versions)
+
+    assert (nonfoil["low_price"], foil["low_price"], etched["low_price"]) == (5.00, 9.00, 20.00)
+    assert "_price_key" not in foil
 
 
 def test_watchlist_magic_prices_come_from_the_link(monkeypatch):
