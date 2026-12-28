@@ -50,6 +50,13 @@ GAME_NAMES = {
     "gundam": "Gundam Card Game",
 }
 SHARE_LENGTHS = {"1": 1, "7": 7, "30": 30, "never": None}
+PRICE_SORTS = {
+    "name": "Name A–Z",
+    "price_low": "Price: low to high",
+    "price_high": "Price: high to low",
+}
+SEARCH_SORTS = {"best": "Best match", **PRICE_SORTS}
+WATCHLIST_SORTS = {"added": "Recently added", **PRICE_SORTS}
 MAX_CARD_ID_LENGTH = 200
 MIN_HISTORY_DAYS = 3  # days of prices a card page needs before Google can list it
 ALLOWED_LISTING_HOSTS = {
@@ -217,6 +224,24 @@ def read_card_form():
     return game, card_id
 
 
+def shown_price(low, market):
+    """The price a card shows: its cheapest listing if we know it, otherwise its market price."""
+    return low if low is not None else market
+
+
+def sort_cards(cards, sort, name_key, price_of):
+    """A sorted copy of cards. "name" sorts A to Z, "price_low" and "price_high" sort by
+    price_of(card) with unpriced cards last, and anything else keeps the original order."""
+    if sort == "name":
+        return sorted(cards, key=lambda card: (card.get(name_key) or "").lower())
+    if sort in ("price_low", "price_high"):
+        priced = [card for card in cards if price_of(card) is not None]
+        unpriced = [card for card in cards if price_of(card) is None]
+        priced.sort(key=price_of, reverse=(sort == "price_high"))
+        return priced + unpriced
+    return list(cards)
+
+
 def group_by_game(cards):
     """Split cards into (game, cards) groups, in a fixed game order, skipping empty games."""
     groups = []
@@ -332,7 +357,14 @@ def terms():
 @login_required
 def watchlist():
     user_id = session["user"]["id"]
+    sort = request.args.get("sort", "added")
+    if sort not in WATCHLIST_SORTS:
+        sort = "added"
     cards = db.get_watchlist(user_id)
+    for card in cards:
+        card["cheapest"] = cheapest_listing(card["game"], card["card_id"], card["listing_url"])
+    cards = sort_cards(cards, sort, "card_name",
+                       lambda card: shown_price(card["cheapest"], card["last_price"]))
     share = db.get_share(user_id)
 
     share_url = None
@@ -361,6 +393,8 @@ def watchlist():
         share_expires=share_expires,
         share_expired=share_expired,
         share_days=share_days,
+        sort=sort,
+        sorts=WATCHLIST_SORTS,
     )
 
 
@@ -444,6 +478,9 @@ def search():
     if game not in GAME_NAMES:
         game = "mtg"
     query = request.args.get("q", "").strip()[:100]
+    sort = request.args.get("sort", "best")
+    if sort not in SEARCH_SORTS:
+        sort = "best"
 
     results = []
     error = None
@@ -454,6 +491,8 @@ def search():
     elif len(query) >= 2:
         try:
             results = search_printings(game, query)
+            results = sort_cards(results, sort, "name",
+                                 lambda card: shown_price(card.get("low_price"), card.get("price_usd")))
         except Exception:
             error = "Card search isn't available right now. Please try again in a moment."
 
@@ -469,6 +508,8 @@ def search():
         error=error,
         tracked_ids=tracked_ids,
         game_names=GAME_NAMES,
+        sort=sort,
+        sorts=SEARCH_SORTS,
     ), status
 
 
@@ -479,6 +520,9 @@ def search():
 def track():
     game, card_id = read_card_form()
     query = request.form.get("q", "")[:100]
+    sort = request.form.get("sort", "best")
+    if sort not in SEARCH_SORTS:
+        sort = "best"
     threshold = parse_threshold(request.form.get("threshold")) or 1.0
     alert_on_rise = request.form.get("alert_on_rise") == "on"
 
@@ -493,7 +537,7 @@ def track():
         flash("Sorry, we couldn't load that card. Please try again.", "error")
         if from_card_page:
             return redirect(url_for("card_detail", game=game, card_id=card_id))
-        return redirect(url_for("search", game=game, q=query))
+        return redirect(url_for("search", game=game, q=query, sort=sort))
 
     added = db.track_card(
         session["user"]["id"],
@@ -519,7 +563,7 @@ def track():
         flash(f"You're already tracking {label}", "info")
     if from_card_page:
         return redirect(url_for("card_detail", game=game, card_id=card_id))
-    return redirect(url_for("search", game=game, q=query, _anchor=f"result-{anchor_id(card_id)}"))
+    return redirect(url_for("search", game=game, q=query, sort=sort, _anchor=f"result-{anchor_id(card_id)}"))
 
 
 @app.route("/threshold", methods=["POST"])

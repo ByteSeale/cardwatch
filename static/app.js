@@ -407,3 +407,8 @@ if (commandItems.length) {
     }, 5000);
   }
 }
+
+// Sort menus: show the new order as soon as you pick one, without pressing a button.
+document.querySelectorAll("select[data-autosubmit]").forEach((menu) => {
+  menu.addEventListener("change", () => menu.form.submit());
+});
